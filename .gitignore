@@ -1,0 +1,9 @@
+# Your own buttons, editor token and OBS password: never commit
+data/
+# Downloaded by PhoneDeck (Google's USB tool)
+platform-tools/
+platform-tools.zip
+# Local copies and Python caches
+backup*/
+__pycache__/
+*.pyc

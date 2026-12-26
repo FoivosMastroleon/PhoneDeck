@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#272c35">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PhoneDeck</title>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="icon" href="/app-icon.png">
+<link rel="stylesheet" href="/shared.css">
+<style>
+html, body { height: 100%; overflow: hidden; background: var(--body); color: var(--text); font-family: var(--sans);
+  -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.rail { flex: none; width: clamp(84px, 13vw, 132px); display: flex; flex-direction: column; background: var(--well); padding: 8px 0 8px 8px; }
+.pages { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: none; }
+.pages button { flex: none; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px 0 0 10px; background: none; color: var(--quiet);
+  font: 500 16px/1.2 var(--cond); text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.pages button[aria-current=true] { background: var(--body); color: var(--text); font-weight: 700; }
+.foot { flex: none; padding: 8px 10px 2px 2px; font: 500 15px/1.35 var(--cond); font-variant-numeric: tabular-nums; }
+.foot .t { color: var(--alert); white-space: nowrap; }
+.foot button { width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--text); font: 500 14px var(--cond); }
+.grid { flex: 1; min-width: 0; display: grid; gap: 10px; padding: 10px 10px 13px; }
+.key.empty { background: none; box-shadow: inset 0 0 0 1px #343b47; }
+.key.down { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--edge), 0 1px 0 #14171d; filter: brightness(1.25); }
+.key.on { background: var(--tape); color: var(--ink); }
+.key.off { opacity: .45; }
+.key.bad { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.say { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: 84vw; padding: 12px 18px; border-radius: 10px;
+  background: #ffe1de; color: #3a0a05; font: 500 16px/1.35 var(--sans); z-index: 6; }
+.say.ok { background: #e9edf3; color: #1d2129; }
+.lost { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(29,33,41,.95); }
+.lost div { max-width: 26em; } .lost h1 { font: 700 26px/1.2 var(--cond); margin-bottom: 10px; } .lost p { font-size: 17px; line-height: 1.5; color: var(--quiet); }
+.key .x { position: absolute; top: 4px; right: 4px; z-index: 2; display: none; align-items: center; justify-content: center;
+  width: clamp(30px, 9vmin, 42px); height: clamp(30px, 9vmin, 42px); border-radius: 50%; background: rgba(12,14,18,.72); color: #fff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.18); transition: background .8s linear; }
+.key .x svg { width: 55%; height: 55%; }
+.key.running .x { display: flex; }
+.key .x.hold { background: #d93a2e; }
+.voice { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  background: var(--body); }
+.vhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); }
+.vhead small { flex: 1; min-width: 0; color: var(--quiet); font: 500 16px var(--cond); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; }
+.dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #5a6372; }
+.dot.on { background: var(--alert); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.vtext { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; border-radius: 10px; background: var(--well); font: 400 20px/1.45 var(--sans); white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.vtext .int { color: var(--quiet); }
+.vhint { min-height: 1.4em; color: var(--quiet); font: 500 16px/1.35 var(--sans); }
+.vhint.warn { color: #ffbe4d; }
+.vbtns { display: flex; gap: 10px; justify-content: flex-end; }
+.vbtns button { min-height: 56px; min-width: 120px; padding: 0 22px; border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 19px var(--cond); }
+.vbtns .go { background: #7fd67a; border-color: #7fd67a; color: #07260a; min-width: 180px; }
+@media (orientation: portrait) {
+  body { flex-direction: column; }
+  .rail { width: auto; flex-direction: row; align-items: flex-start; padding: 8px 8px 0; }
+  .pages { flex-direction: row; } .pages button { border-radius: 10px 10px 0 0; }
+  .foot { padding: 4px 0 6px 8px; } .foot button { width: auto; padding: 0 12px; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .key.bad, .dot.on { animation: none; } .key .x { transition: none; } }
+</style>
+</head>
+<body>
+<nav class="rail" aria-label="Pages">
+  <div class="pages" id="pages"></div>
+  <div class="foot"><div class="t" id="live"></div><div class="t" id="rec"></div><button id="full">Full screen</button></div>
+</nav>
+<main class="grid" id="grid"></main>
+<div class="voice" id="voice" hidden>
+  <div class="vhead"><span class="dot" id="vdot"></span><span id="vstate">Starting</span><small id="vwin"></small></div>
+  <div class="vtext" id="vtext"><span id="vsaid"></span><span class="int" id="vint"></span></div>
+  <div class="vhint" id="vhint" role="status"></div>
+  <div class="vbtns"><button id="vcancel">Cancel</button><button class="go" id="vok">Done</button></div>
+</div>
+<div class="say" id="say" role="status" hidden></div>
+<div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
+<script src="/shared.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let deck = null, page = null, obs = {}, open = [], misses = 0, sayTimer, lock;
+try { page = localStorage.getItem('page'); } catch (e) {}
+
+async function api(path, body) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(path, body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal }
+      : { headers: { 'X-Deck': 'phone' }, cache: 'no-store', signal: ctl.signal });
+    const j = await r.json();
+    if (!r.ok) throw Object.assign(new Error(j.error), { told: true, status: r.status });
+    return j;
+  } finally { clearTimeout(t); }
+}
+function say(msg, good) { $('say').textContent = msg; $('say').classList.toggle('ok', !!good); $('say').hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => $('say').hidden = true, 4500); }
+
+function go(id) { page = id; try { localStorage.setItem('page', id); } catch (e) {} draw(); }
+function draw() {
+  if (!deck) return;
+  const p = deck.pages.find(x => x.id === page) || deck.pages[0];
+  page = p.id;
+  $('pages').innerHTML = deck.pages.map(x => '<button data-id="' + esc(x.id) + '" aria-current="' + (x === p) + '">' + esc(x.name) + '</button>').join('');
+  $('pages').hidden = deck.pages.length < 2;
+  const tall = innerHeight > innerWidth, c = tall ? Math.min(deck.cols, deck.rows) : deck.cols, n = deck.cols * deck.rows;
+  $('grid').style.gridTemplate = 'repeat(' + n / c + ',minmax(0,1fr)) / repeat(' + c + ',minmax(0,1fr))';
+  $('grid').innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const k = p.keys[i], el = document.createElement(k ? 'button' : 'div');
+    el.className = 'key' + (k ? '' : ' empty');
+    if (k) {
+      el.innerHTML = keyFace(k); paint(el, k); el.dataset.slot = i; el._k = k;
+      if (k.action.type === 'open') el.insertAdjacentHTML('beforeend', '<span class="x" data-x role="button" aria-label="Close ' + esc(k.label) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>');
+    }
+    $('grid').appendChild(el);
+  }
+  lights();
+}
+function lights() {
+  $('live').textContent = obs.live ? 'Live ' + short(obs.liveTime) : '';
+  $('rec').textContent = obs.recording ? (obs.paused ? 'Rec paused' : 'Rec ' + short(obs.recTime)) : '';
+  document.querySelectorAll('.key').forEach(el => {
+    const a = el._k && el._k.action;
+    if (a && a.type === 'open') el.classList.toggle('running', open.includes(page + ':' + el.dataset.slot));
+    if (!a || a.type !== 'obs') return;
+    const on = { ToggleStream: obs.live, ToggleRecord: obs.recording, ToggleRecordPause: obs.paused, ToggleVirtualCam: obs.cam,
+      SetCurrentProgramScene: obs.scene && obs.scene === a.arg, ToggleInputMute: (obs.muted || []).includes(a.arg) }[a.target];
+    el.classList.toggle('on', !!on);
+    el.classList.toggle('off', !obs.connected);
+  });
+}
+const short = t => (t || '').split('.')[0];
+
+function oops(el, e) {
+  if (navigator.vibrate) navigator.vibrate([40, 50, 40]);
+  if (el) { el.classList.add('bad'); setTimeout(() => el.classList.remove('bad'), 350); }
+  say(e.told ? e.message : 'The PC did not answer. Check the cable.');
+}
+async function press(el) {
+  const a = el._k.action;
+  if (navigator.vibrate) navigator.vibrate(12);
+  if (a.type === 'page') return go(a.target);
+  if (a.type === 'voice') return startVoice(el);
+  try { await api('/api/press', { page, slot: el.dataset.slot }); }
+  catch (e) { oops(el, e); }
+}
+
+/* ---------- the X on a program's button: tap = like the window's X, hold = end the task ---------- */
+let holdTimer = null, held = false;
+async function closeProgram(el, force) {
+  if (navigator.vibrate) navigator.vibrate(force ? [30, 40, 60] : 12);
+  try { const r = await api('/api/close', { page, slot: el.dataset.slot, force }); say(r.message, true); }
+  catch (e) { oops(el, e); }
+}
+function dropHold() { clearTimeout(holdTimer); holdTimer = null; document.querySelectorAll('.x.hold').forEach(x => x.classList.remove('hold')); }
+$('grid').addEventListener('pointerdown', e => {
+  const x = e.target.closest('[data-x]');
+  if (x) {
+    held = false; x.classList.add('hold');
+    holdTimer = setTimeout(() => { held = true; dropHold(); closeProgram(x.closest('[data-slot]'), true); }, 800);
+    return;
+  }
+  const k = e.target.closest('[data-slot]'); if (k) k.classList.add('down');
+});
+['pointerup', 'pointercancel', 'pointerout'].forEach(n => $('grid').addEventListener(n, e => {
+  if (holdTimer && !(n === 'pointerout' && e.target.closest('[data-x]') && e.target.closest('[data-x]').contains(e.relatedTarget))) { dropHold(); if (n !== 'pointerup') held = true; }
+  const k = e.target.closest('.down'); if (k && !(n === 'pointerout' && k.contains(e.relatedTarget))) k.classList.remove('down');
+}));
+$('grid').addEventListener('click', e => {
+  const x = e.target.closest('[data-x]');
+  if (x) { if (!held) closeProgram(x.closest('[data-slot]'), false); held = false; return; }
+  const k = e.target.closest('[data-slot]'); if (k) press(k);
+});
+
+/* ---------- voice typing: the phone turns speech into text, the PC types it ---------- */
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const SPOKEN = [[/\s*\bnew paragraph\b\s*/gi, '\n\n'], [/\s*\bnew line\b\s*/gi, '\n'], [/\s*\bfull stop\b/gi, '.'],
+  [/\s*\bcomma\b/gi, ','], [/\s*\bquestion mark\b/gi, '?'], [/\s*\bexclamation (mark|point)\b/gi, '!']];
+let V = null;
+
+function vstate(text, on) { $('vstate').textContent = text; $('vdot').classList.toggle('on', !!on); }
+function vhint(text, warn) { $('vhint').textContent = text || ''; $('vhint').classList.toggle('warn', !!warn); }
+function idleHint() {
+  const end = V.a.where === 'search' ? 'search' : V.a.finish === 'saveclose' ? 'save and close the note' : V.a.finish === 'save' ? 'save the note' : V.a.finish === 'enter' ? 'send it' : 'stop';
+  vhint('Say ' + finishWords().map(p => '"' + p + '"').join(' or ') + ', or tap Done to ' + end + '.');
+}
+// Several finish words can be given, separated by commas (e.g. "done, τέλος").
+const finishWords = () => (V.a.phrase || 'stop typing').split(',').map(p => p.trim()).filter(Boolean);
+
+async function startVoice(el) {
+  if (V) return;
+  if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
+  V = { a: el._k.action, id: null, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
+  $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = '';
+  $('voice').hidden = false; vstate(V.a.where === 'note' ? 'Opening Notepad' : V.a.where === 'app' ? 'Opening the program' : 'Starting'); vhint('');
+  try {
+    const r = await api('/api/voice/start', { page, slot: el.dataset.slot });
+    if (!V) return;
+    V.id = r.id; $('vwin').textContent = r.window ? (r.search ? 'Search on ' : 'Typing into ') + r.window : '';
+    idleHint(); listen();
+  } catch (e) { closeVoice(); oops(el, e); }
+}
+
+function listen() {
+  if (!V || !V.on) return;
+  const r = new Rec(); V.rec = r;
+  r.lang = V.a.lang || navigator.language || 'en-US';
+  r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;  // one phrase at a time: steadier on Android
+  r.onstart = () => { if (V && V.rec === r) vstate('Listening', true); };
+  r.onresult = e => {
+    if (!V || V.rec !== r) return;
+    let fin = '', mid = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) e.results[i].isFinal ? fin += e.results[i][0].transcript : mid += e.results[i][0].transcript;
+    $('vint').textContent = mid ? (V.tail && !/\s$/.test(V.tail) ? ' ' : '') + mid : '';
+    if (fin) { V.fails = 0; heard(fin); }
+    $('vtext').scrollTop = 1e9;
+  };
+  r.onerror = e => {
+    if (!V || V.rec !== r) return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { V.on = false; vstate('Microphone blocked'); vhint('Chrome is not allowed to use the microphone. Tap the icon left of the address, allow Microphone, then try again.', true); }
+    else if (e.error === 'language-not-supported') { V.on = false; vstate('Language not available'); vhint('The phone cannot recognise "' + r.lang + '". Change the language in the editor.', true); }
+    else if (e.error === 'network' || e.error === 'audio-capture') {
+      if (++V.fails >= 3) { V.on = false; vstate('Stopped'); vhint(e.error === 'network' ? 'Speech-to-text needs the phone to be online (Wi-Fi or mobile data).' : 'The microphone is busy or not working. Close other apps using it.', true); }
+    }
+  };
+  r.onend = () => {
+    if (!V || V.rec !== r) return;
+    $('vint').textContent = '';
+    if (V.stopping) return finish(false);
+    if (V.on) setTimeout(listen, 200); else vstate($('vstate').textContent === 'Listening' ? 'Paused' : $('vstate').textContent);
+  };
+  try { r.start(); } catch (e) { setTimeout(listen, 600); }
+}
+
+function heard(raw) {
+  const words = plain(raw), phrase = finishWords().map(plain).find(p => p && (words === p || words.endsWith(' ' + p)));
+  let text = raw.trim(), done = false;
+  if (phrase) {
+    done = true;
+    text = text.split(/\s+/).slice(0, -phrase.split(' ').length).join(' ');
+  }
+  for (const [re, to] of SPOKEN) text = text.replace(re, to);
+  text = text.replace(/^ +| +$/g, '');
+  if (text) {
+    const prev = V.tail, newSentence = !prev || /[.!?\n]\s*$/.test(prev);
+    if (newSentence) text = text.replace(/^(\s*)(\p{Ll})/u, (m, s, c) => s + c.toUpperCase());
+    text = text.replace(/([.!?]\s+|\n)(\p{Ll})/gu, (m, s, c) => s + c.toUpperCase());
+    if (prev && !/\s$/.test(prev) && !/^[\s.,!?]/.test(text)) text = ' ' + text;
+    V.tail = (prev + text).slice(-4);
+    $('vsaid').textContent += text;
+    V.queue.push(text); pump();
+  }
+  if (done) finish(false);
+}
+
+async function pump() {
+  if (!V || V.sending) return;
+  const me = V; me.sending = true;
+  while (V === me && me.queue.length) {
+    try { await api('/api/voice/type', { id: me.id, text: me.queue[0] }); me.queue.shift(); if (me.paused) { me.paused = false; idleHint(); } }
+    catch (e) {
+      if (V !== me) break;
+      if (e.status === 409) { me.paused = true; vhint(e.message, true); await sleep(1500); continue; }
+      me.sending = false; vhint(e.told ? e.message : 'The PC did not answer. Check the cable.', true); me.on = false; vstate('Stopped');
+      try { me.rec && me.rec.abort(); } catch (x) {}
+      return;
+    }
+  }
+  me.sending = false;
+}
+
+async function finish(cancel) {
+  const me = V;
+  if (!me || me.ending) return;
+  if (!cancel && me.on && me.rec && !me.stopping) {
+    // Let Chrome hand over the words it is still working on, then finish.
+    me.stopping = true; me.on = false; vstate('Finishing');
+    try { me.rec.stop(); } catch (e) {}
+    setTimeout(() => { if (V === me && !me.ending) finish(false); }, 2500);
+    return;
+  }
+  me.ending = true; me.on = false;
+  try { me.rec && me.rec.abort(); } catch (e) {}
+  if (cancel) { closeVoice(); api('/api/voice/finish', { id: me.id, cancel: true }).catch(() => {}); return say('Voice typing stopped.', true); }
+  vstate('Finishing');
+  while (V === me && (me.queue.length || me.sending)) await sleep(150);
+  while (V === me) {
+    try { const r = await api('/api/voice/finish', { id: me.id }); closeVoice(); return say(r.message, true); }
+    catch (e) {
+      if (V !== me) return;
+      if (e.status === 409) { vhint(e.message, true); await sleep(1500); continue; }
+      closeVoice(); return oops(null, e);
+    }
+  }
+}
+function closeVoice() { if (V) { V.on = false; try { V.rec && V.rec.abort(); } catch (e) {} } V = null; $('voice').hidden = true; }
+$('vok').onclick = () => { if (V && V.id) finish(false); else closeVoice(); };
+$('vcancel').onclick = () => { if (V && V.id) finish(true); else closeVoice(); };
+$('pages').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.id); });
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+async function awake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); } });
+document.addEventListener('click', () => { if (!lock || lock.released) awake(); });
+$('full').onclick = async () => {
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) {}
+};
+function fs() { $('full').hidden = !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches || !document.documentElement.requestFullscreen; }
+document.addEventListener('fullscreenchange', fs);
+addEventListener('resize', draw);
+
+async function tick() {
+  try {
+    const s = await api('/api/state');
+    if (!deck || s.rev !== deck.rev) { deck = await api('/api/deck'); draw(); }
+    obs = s.obs; open = s.open || []; lights(); misses = 0; $('lost').hidden = true;
+  } catch (e) { if (++misses > 1) $('lost').hidden = false; }
+  setTimeout(tick, 1000);
+}
+fs(); awake(); tick();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
+</body>
+</html>

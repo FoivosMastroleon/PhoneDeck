@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PhoneDeck editor</title>
+<link rel="icon" href="/app-icon.png">
+<link rel="stylesheet" href="/shared.css">
+<style>
+body { min-height: 100vh; background: var(--body); color: var(--text); font: 15px/1.45 var(--sans); display: grid; grid-template: auto 1fr / minmax(0,1fr) 400px; }
+header { grid-column: 1/3; display: flex; align-items: center; gap: 18px; padding: 12px 22px; background: var(--well); }
+header h1 { font: 700 22px var(--cond); } header .usb { flex: 1; color: var(--quiet); } header .usb.ok { color: #7fd67a; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.btn { min-height: 36px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--key); cursor: pointer; }
+.btn:hover { border-color: var(--quiet); } .btn.go { background: #56d0c4; border-color: #56d0c4; color: #02251f; font-weight: 600; } .btn.bad { color: #ffa69e; background: none; }
+:focus-visible { outline: 2px solid #56d0c4; outline-offset: 2px; }
+.stage { padding: 20px 22px 30px; min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 14px; }
+.tabs button { padding: 8px 14px; border: 0; border-radius: 8px; background: none; color: var(--quiet); font: 500 17px var(--cond); cursor: pointer; }
+.tabs button[aria-current=true] { background: var(--key); color: var(--text); }
+.phone { border-radius: 22px; background: var(--well); padding: 16px; max-width: 980px; }
+.grid { display: grid; gap: 10px; aspect-ratio: 2/1; }
+.grid .key .tape { font-size: 15px; } .grid .key .art svg { max-height: 60px; } .grid .emoji { font-size: 38px; }
+.key.sel { outline: 3px solid #56d0c4; outline-offset: 2px; } .key.over { outline: 3px dashed var(--quiet); }
+.key.empty { background: none; box-shadow: inset 0 0 0 1px #3b4351; color: #7d889a; font-size: 26px; align-items: center; justify-content: center; }
+.key.empty:hover { background: #2a303a; }
+.under { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 16px; color: var(--quiet); }
+.under input[type=number] { width: 64px; }
+.side { background: var(--well); padding: 20px 22px 40px; overflow: auto; max-height: calc(100vh - 60px); position: sticky; top: 0; }
+.side h2 { font: 700 20px/1.2 var(--cond); margin-bottom: 12px; } .side h3 { font: 600 15px var(--sans); margin: 20px 0 8px; }
+.side p { color: var(--quiet); margin: 6px 0 12px; }
+label { display: block; margin: 14px 0; } label > span { display: block; margin-bottom: 5px; color: var(--quiet); }
+input:not([type=range]):not([type=file]), select, textarea { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--body); }
+input[type=range] { width: 100%; accent-color: #56d0c4; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kinds button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--key); text-align: left; cursor: pointer; line-height: 1.2; }
+.kinds button:hover { background: #414a58; } .kinds svg { width: 24px; flex: none; color: #56d0c4; }
+.list { max-height: 56vh; overflow: auto; margin-top: 10px; }
+.list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
+.list button:hover, .list button:focus-visible { background: var(--key); } .list small { color: var(--quiet); flex: none; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; } .row > input { flex: 1; width: auto; min-width: 0; }
+.swatches { display: flex; gap: 8px; } .swatches button { width: 34px; height: 34px; border: 0; border-radius: 6px; cursor: pointer; } .swatches [aria-pressed=true] { outline: 2px solid var(--text); outline-offset: 2px; }
+.glyphs { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 4px; } .glyphs svg { display: block; width: 100%; } .glyphs button { min-width: 0; aspect-ratio: 1; padding: 7px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.glyphs button:hover, .glyphs [aria-pressed=true] { background: var(--key); }
+.note { position: fixed; left: 24px; bottom: 24px; padding: 12px 18px; border-radius: 10px; background: #e9edf3; color: #1d2129; max-width: 60ch; } .note.err { background: #ffe1de; color: #3a0a05; }
+.gate { padding: 60px 24px; max-width: 34em; }
+@media (max-width: 1000px) { body { display: block; } .side { max-height: none; position: static; } }
+</style>
+</head>
+<body>
+<header><h1>PhoneDeck</h1><div class="usb" id="usb">Looking for the phone</div><button class="btn" id="obsBtn">OBS settings</button></header>
+<main class="stage">
+  <div class="tabs" id="tabs"></div>
+  <div class="phone"><div class="grid" id="grid"></div></div>
+  <div class="under">
+    <label style="margin:0">Columns <input type="number" id="cols" min="2" max="8"></label>
+    <label style="margin:0">Rows <input type="number" id="rows" min="1" max="6"></label>
+    <span>Drag buttons to move them. Changes show on the phone within a second.</span>
+  </div>
+</main>
+<aside class="side" id="side"></aside>
+<div class="note" id="note" role="status" hidden></div>
+<script src="/shared.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let token = location.hash.slice(1);
+try { if (token) localStorage.setItem('token', token); else token = localStorage.getItem('token') || ''; } catch (e) {}
+if (location.hash) history.replaceState(null, '', '/edit');
+let cfg, page, slot = null, cache = {}, noteTimer, capture = null;
+
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Deck-Token': token }, body: JSON.stringify(body) } : { headers: { 'X-Deck-Token': token } });
+  } catch (e) { throw new Error('PhoneDeck is not running. Start it again with Start PhoneDeck.bat.'); }
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+}
+function note(t, err) { $('note').textContent = t; $('note').className = 'note' + (err ? ' err' : ''); $('note').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').hidden = true, err ? 7000 : 2500); }
+let saving = Promise.resolve();
+function save() { const body = JSON.parse(JSON.stringify(cfg)); saving = saving.then(() => api('/api/save', body)).catch(e => note(e.message, true)); return saving; }
+const cur = () => cfg.pages.find(p => p.id === page) || cfg.pages[0];
+const K = () => cur().keys[slot];
+
+/* ---------- grid ---------- */
+function draw() {
+  const p = cur(), s = cfg.settings; page = p.id;
+  $('tabs').innerHTML = cfg.pages.map(x => '<button data-id="' + esc(x.id) + '" aria-current="' + (x === p) + '">' + esc(x.name) + '</button>').join('') + '<button data-add>Add page</button><button data-set>Page settings</button>';
+  $('cols').value = s.cols; $('rows').value = s.rows;
+  const g = $('grid'); g.innerHTML = '';
+  g.style.gridTemplate = 'repeat(' + s.rows + ',minmax(0,1fr)) / repeat(' + s.cols + ',minmax(0,1fr))';
+  for (let i = 0; i < s.cols * s.rows; i++) {
+    const k = p.keys[i], el = document.createElement('button');
+    el.className = 'key' + (k ? '' : ' empty') + (String(i) === String(slot) ? ' sel' : ''); el.dataset.slot = i;
+    if (k) { el.innerHTML = keyFace(k); paint(el, k); el.draggable = true; } else { el.textContent = '+'; el.setAttribute('aria-label', 'Add a button'); }
+    g.appendChild(el);
+  }
+}
+$('grid').onclick = e => { const k = e.target.closest('.key'); if (k) select(k.dataset.slot); };
+let from = null;
+$('grid').ondragstart = e => { from = e.target.closest('.key').dataset.slot; e.dataTransfer.setData('text/plain', from); };
+$('grid').ondragover = e => { e.preventDefault(); document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); const k = e.target.closest('.key'); if (k) k.classList.add('over'); };
+$('grid').ondragend = () => { from = null; document.querySelectorAll('.over').forEach(x => x.classList.remove('over')); };
+$('grid').ondrop = e => {
+  e.preventDefault(); const k = e.target.closest('.key'); if (!k || from == null) return;
+  const to = k.dataset.slot, ks = cur().keys, a = ks[from], b = ks[to];
+  if (to !== from) { ks[to] = a; if (b) ks[from] = b; else delete ks[from]; save(); }
+  select(to);
+};
+function select(i) { slot = i; draw(); K() ? inspect() : chooser(); }
+$('tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('add' in b.dataset) { const id = 'p' + Date.now().toString(36); cfg.pages.push({ id, name: 'New page', keys: {} }); page = id; slot = null; save(); draw(); pageSettings(true); }
+  else if ('set' in b.dataset) { slot = null; draw(); pageSettings(); }
+  else { page = b.dataset.id; slot = null; draw(); idle(); }
+};
+['cols', 'rows'].forEach(n => $(n).onchange = e => {
+  const lim = n === 'cols' ? [2, 8] : [1, 6], v = Math.max(lim[0], Math.min(lim[1], +e.target.value || lim[0])), s = cfg.settings, next = Object.assign({}, s, { [n]: v });
+  const size = next.cols * next.rows;
+  if (cfg.pages.some(p => Object.keys(p.keys).some(k => +k >= size))) { note('Some buttons would fall off the grid. Move or delete them first.', true); e.target.value = s[n]; return; }
+  cfg.settings = next; slot = null; save(); draw(); idle();
+});
+
+/* ---------- side panel ---------- */
+const side = html => { capture = null; $('side').innerHTML = html; $('side').scrollTop = 0; };
+function idle() { side('<h2>Pick a spot</h2><p>Click an empty square to add a button, or an existing button to change it.</p>'); }
+
+const KINDS = [['apps', 'app', 'Program'], ['games', 'gamepad', 'Steam or Epic game'], ['url', 'globe', 'Website'], ['sound', 'music', 'Sound (mp3, wav)'], ['file', 'file', 'File'], ['folder', 'folder', 'Folder on the PC'],
+  ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['page', 'star', 'Go to a page']];
+const VOICE = { phrase: 'stop typing', lang: '' };
+const VOICE_START = [{ name: 'Search YouTube, Google...', source: 'Opens the results for what you say', w: 'search' }, { name: 'New note in Notepad', source: 'Saves it when you finish', w: 'note' }, { name: 'Type into a program', source: 'Claude, Word, Discord...', w: 'app' }, { name: 'Type wherever the cursor is', source: 'Any window in front', w: 'here' }];
+const SEARCHES = [['YouTube', 'https://www.youtube.com/results?search_query=%s'], ['Google', 'https://www.google.com/search?q=%s'], ['Google Images', 'https://www.google.com/search?tbm=isch&q=%s'], ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=%s'], ['Spotify', 'https://open.spotify.com/search/%s']];
+async function apps() { if (!cache.apps) { side('<h2>Looking on your PC</h2><p>This takes a few seconds the first time.</p>'); cache.apps = (await api('/api/find', { kind: 'apps' })).items; } return cache.apps; }
+function chooser() {
+  side('<h2>New button</h2><div class="kinds">' + KINDS.map(k => '<button data-k="' + k[0] + '">' + glyph(k[1]) + '<span>' + k[2] + '</span></button>').join('') + '</div>');
+  $('side').querySelectorAll('[data-k]').forEach(b => b.onclick = () => start(b.dataset.k));
+}
+function place(k) { cur().keys[slot] = k; save(); draw(); inspect(); }
+const mk = (label, icon, color, action) => ({ label, icon: { type: 'glyph', v: icon }, color, action });
+
+async function withIcon(k, req, cover) {
+  const pg = cur(), at = slot; place(k);
+  try {
+    const r = await api('/api/icon', req);
+    if (r.icon && pg.keys[at] === k && k.icon.type === 'glyph') { k.icon = { type: 'img', v: r.icon, cover: !!cover }; save(); draw(); if (K() === k) inspect(); }
+  } catch (e) { note(e.message, true); }
+}
+const back = '<p><button class="btn" id="back">Back</button></p>';
+const onBack = () => $('back').onclick = () => K() ? inspect() : chooser();
+
+function picker(title, items, choose, empty) {
+  side('<h2>' + title + '</h2><input id="q" type="search" placeholder="Search" aria-label="Search"><div class="list" id="list"></div>' + back); onBack();
+  const show = () => {
+    const q = $('q').value.toLowerCase(), hits = items.map((x, i) => [x, i]).filter(x => x[0].name.toLowerCase().includes(q));
+    $('list').innerHTML = hits.map(x => '<button data-i="' + x[1] + '"><span>' + esc(x[0].name) + '</span><small>' + esc(x[0].source || '') + '</small></button>').join('') || '<p>' + (items.length ? 'Nothing matches that search.' : empty) + '</p>';
+  };
+  $('q').oninput = show; show(); $('q').focus();
+  $('list').onclick = e => { const b = e.target.closest('button'); if (b) choose(items[b.dataset.i]); };
+}
+
+const MEDIA_LIST = [['Play / pause', 'playpause', 'playpause'], ['Next track', 'next', 'next'], ['Previous track', 'prev', 'prev'], ['Stop', 'stop', 'stop'], ['Volume up', 'volup', 'volup'], ['Volume down', 'voldown', 'voldown'], ['Mute', 'mute', 'mute']];
+const OBS_LIST = [['Go live', 'live', 'red', 'ToggleStream'], ['Record', 'record', 'red', 'ToggleRecord'], ['Pause recording', 'pause', 'amber', 'ToggleRecordPause'], ['Save replay', 'replay', 'violet', 'SaveReplayBuffer'], ['Replay buffer on / off', 'replay', 'violet', 'ToggleReplayBuffer'], ['Virtual camera', 'camera', 'blue', 'ToggleVirtualCam']];
+const EDITING = {
+  'Premiere Pro': [['Split clip', 'cut', 'Ctrl+K'], ['Trim start', 'markin', 'Q'], ['Trim end', 'markout', 'W'], ['Ripple delete', 'trash', 'Shift+Delete'], ['Selection tool', 'star', 'V'], ['Razor tool', 'cut', 'C'], ['Mark in', 'markin', 'I'], ['Mark out', 'markout', 'O'], ['Add marker', 'marker', 'M'], ['Export', 'export', 'Ctrl+M']],
+  'DaVinci Resolve': [['Split clip', 'cut', 'Ctrl+\\'], ['Blade tool', 'cut', 'B'], ['Selection tool', 'star', 'A'], ['Trim start', 'markin', 'Ctrl+Shift+['], ['Trim end', 'markout', 'Ctrl+Shift+]'], ['Ripple delete', 'trash', 'Delete'], ['Mark in', 'markin', 'I'], ['Mark out', 'markout', 'O'], ['Add marker', 'marker', 'M']],
+  'CapCut': [['Split clip', 'cut', 'Ctrl+B'], ['Delete left', 'markin', 'Q'], ['Delete right', 'markout', 'W'], ['Delete', 'trash', 'Delete'], ['Export', 'export', 'Ctrl+E']],
+  'Any program': [['Undo', 'undo', 'Ctrl+Z'], ['Redo', 'redo', 'Ctrl+Shift+Z'], ['Save', 'save', 'Ctrl+S'], ['Cut', 'cut', 'Ctrl+X'], ['Copy', 'copy', 'Ctrl+C'], ['Paste', 'paste', 'Ctrl+V'], ['Play / pause', 'playpause', 'Space']],
+};
+
+async function start(kind) {
+  const at = slot, pg = page, still = () => slot === at && page === pg;
+  try {
+    if (kind === 'apps' || kind === 'games') {
+      if (!cache[kind]) { side('<h2>Looking on your PC</h2><p>This takes a few seconds the first time.</p>'); cache[kind] = (await api('/api/find', { kind })).items; if (!still()) return; }
+      picker(kind === 'apps' ? 'Choose a program' : 'Choose a game', cache[kind], x => withIcon(mk(x.name, kind === 'apps' ? 'app' : 'gamepad', kind === 'apps' ? 'blue' : 'violet', { type: 'open', target: x.target }), x, !!x.art),
+        kind === 'apps' ? 'No programs found. Use File and pick the .exe instead.' : 'No installed Steam or Epic games found. For a game from elsewhere, use Program or File.');
+    } else if (['file', 'sound', 'folder'].includes(kind)) {
+      side('<h2>Choose it in the window that opened</h2><p>If you cannot see the window, look behind this one.</p>' + back); onBack();
+      const r = await api('/api/pick', { kind }); if (!still()) return;
+      if (!r.path) return chooser();
+      const name = r.path.split(/[\\/]/).pop().replace(/\.[^.]+$/, '') || r.path;
+      if (kind === 'sound') place(mk(name, 'music', 'pink', { type: 'sound', target: r.path, volume: 80 }));
+      else if (kind === 'folder') place(mk(name, 'folder', 'amber', { type: 'open', target: r.path }));
+      else withIcon(mk(name, 'file', 'blue', { type: 'open', target: r.path }), { iconFrom: r.path });
+    } else if (kind === 'url') {
+      side('<h2>Website</h2><form id="f"><label><span>Address</span><input id="u" placeholder="youtube.com" required></label><button class="btn go">Add button</button></form>' + back); onBack(); $('u').focus();
+      $('f').onsubmit = e => { e.preventDefault(); let u = $('u').value.trim(); if (!/^https?:\/\//.test(u)) u = 'https://' + u; let h = u; try { h = new URL(u).hostname.replace(/^www\./, '').split('.')[0]; } catch (x) { return note('That address does not look right.', true); }
+        withIcon(mk(h[0].toUpperCase() + h.slice(1), 'globe', 'red', { type: 'url', target: u }), { url: u }); };
+    } else if (kind === 'hotkey') { place(mk('Shortcut', 'keyboard', 'slate', { type: 'hotkey', target: '' })); $('rec').click(); }
+    else if (kind === 'text') { place(mk('Text', 'text', 'slate', { type: 'text', target: '' })); $('target').focus(); }
+    else if (kind === 'media') picker('Media and volume', MEDIA_LIST.map(m => ({ name: m[0], m })).concat([{ name: 'Stop all sounds', stop: 1 }]), x => place(x.stop ? mk('Stop sounds', 'stop', 'pink', { type: 'stopsounds' }) : mk(x.m[0], x.m[1], 'teal', { type: 'media', target: x.m[2] })));
+    else if (kind === 'editing') picker('Video editing', Object.keys(EDITING).flatMap(app => EDITING[app].map(m => ({ name: m[0] + ' (' + app + ')', source: m[2], m }))), x => place(mk(x.m[0], x.m[1], 'amber', { type: 'hotkey', target: x.m[2] })));
+    else if (kind === 'voice') picker('Voice typing', VOICE_START, async x => {
+      if (x.w === 'search') return picker('Search where?', SEARCHES.map(s => ({ name: s[0], source: '', s })), y => withIcon(mk(y.s[0] + ' search', 'mic', 'red', Object.assign({ type: 'voice', target: '', search: y.s[1], finish: 'none' }, VOICE)), { url: y.s[1] }));
+      if (x.w === 'note') return place(mk('Voice note', 'mic', 'green', Object.assign({ type: 'voice', target: 'note', finish: 'saveclose' }, VOICE)));
+      if (x.w === 'here') return place(mk('Voice typing', 'mic', 'teal', Object.assign({ type: 'voice', target: '', finish: 'none' }, VOICE)));
+      const list = await apps(); if (!still()) return;
+      picker('Which program?', list, p => withIcon(mk(p.name, 'mic', 'blue', Object.assign({ type: 'voice', target: p.target, finish: 'none' }, VOICE)), p), 'No programs found.');
+    });
+    else if (kind === 'page') picker('Go to a page', cfg.pages.filter(p => p.id !== page), x => place(mk(x.name, 'folder', 'slate', { type: 'page', target: x.id })), 'There is only one page. Add another with Add page.');
+    else if (kind === 'obs') {
+      let items = OBS_LIST.map(o => ({ name: o[0], k: mk(o[0], o[1], o[2], { type: 'obs', target: o[3] }) }));
+      side('<h2>Asking OBS for your scenes</h2>');
+      try {
+        const o = await api('/api/obs', {});
+        items = items.concat(o.scenes.map(s => ({ name: s, source: 'Scene', k: mk(s, 'scene', 'blue', { type: 'obs', target: 'SetCurrentProgramScene', arg: s }) })), o.inputs.map(s => ({ name: 'Mute ' + s, source: 'Audio', k: mk('Mute ' + s, 'mic', 'red', { type: 'obs', target: 'ToggleInputMute', arg: s }) })));
+      } catch (e) { note('Scenes and mics are missing from this list. ' + e.message, true); }
+      if (still()) picker('OBS', items, x => place(x.k));
+    }
+  } catch (e) { note(e.message, true); if (still()) chooser(); }
+}
+
+const WHAT = { open: 'Opens', url: 'Website', sound: 'Plays', hotkey: 'Keys', text: 'Text to type', media: 'Media key', obs: 'OBS', page: 'Goes to page', stopsounds: 'Stops all sounds', voice: 'Voice typing' };
+function inspect() {
+  const k = K(), a = k.action, i = k.icon;
+  let act = '';
+  if (['open', 'url', 'sound'].includes(a.type)) act = '<label><span>' + WHAT[a.type] + '</span><input id="target" value="' + esc(a.target) + '" spellcheck="false"></label>';
+  if (a.type === 'sound') act += '<label><span>Volume</span><input id="vol" type="range" min="0" max="100" value="' + a.volume + '"></label><p>Press once to play, again to stop. It plays on the PC, so OBS picks it up with your desktop audio.</p>';
+  if (a.type === 'text') act = '<label><span>Text to type</span><textarea id="target" rows="3">' + esc(a.target) + '</textarea></label><p>Anyone holding the phone can press this, so do not put passwords here.</p>';
+  if (a.type === 'open') act += '<p>On the phone, an X shows in the corner of this button while the program has a window open. Tap the X to close it like its own X button; hold it for a second to force it closed, like End task.</p>';
+  if (a.type === 'voice') {
+    const w = a.search ? 'search' : a.target === 'note' ? 'note' : a.target ? 'app' : 'here', ends = w === 'note' ? [['saveclose', 'Save the note and close it'], ['save', 'Save the note, keep it open'], ['none', 'Nothing']] : [['enter', 'Press Enter (sends a chat message)'], ['none', 'Nothing, so I can check it first']];
+    const known = SEARCHES.find(s => s[1] === a.search);
+    act = '<label><span>Where the words go</span><select id="vw">' + VOICE_START.map(x => '<option value="' + x.w + '"' + (x.w === w ? ' selected' : '') + '>' + x.name + '</option>').join('') + '</select></label>' +
+      (w === 'search' ? '<label><span>Search on</span><select id="vsite">' + SEARCHES.map(s => '<option value="' + esc(s[1]) + '"' + (s === known ? ' selected' : '') + '>' + s[0] + '</option>').join('') + '<option value=""' + (known ? '' : ' selected') + '>Another website</option></select></label>' +
+        (known ? '' : '<label><span>Search address (%s is where your words go)</span><input id="vsearch" value="' + esc(a.search) + '" placeholder="https://example.com/search?q=%s" spellcheck="false"></label>') : '') +
+      (w === 'app' ? '<label><span>Program to open first</span><div class="row"><input id="target" value="' + esc(a.target) + '" spellcheck="false"><button class="btn" id="vapp">Choose</button></div></label>' : '') +
+      (w === 'note' ? '<label><span>Notes are saved in</span><input id="vfolder" value="' + esc(a.folder || '') + '" placeholder="Documents\\PhoneDeck notes" spellcheck="false"></label>' : '') +
+      (w === 'search' ? '<p>When you finish, the results page for what you said opens on the PC. Nothing is typed, so it does not matter which window is in front.</p>' :
+        '<label><span>When you finish</span><select id="vend">' + ends.map(e => '<option value="' + e[0] + '"' + (e[0] === a.finish ? ' selected' : '') + '>' + e[1] + '</option>').join('') + '</select></label>') +
+      '<label><span>Words that finish (separate several with commas)</span><input id="vphrase" value="' + esc(a.phrase || '') + '" placeholder="stop typing"></label>' +
+      '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language (or e.g. en-US, el-GR)" spellcheck="false"></label>' +
+      '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>';
+  }
+  if (a.type === 'hotkey') act ='<label><span>Keys</span><div class="row"><input id="target" value="' + esc(a.target) + '" placeholder="Ctrl+Shift+S" spellcheck="false"><button class="btn" id="rec">Record</button></div></label><p>The keys go to whichever program is in front on the PC.</p>';
+  side('<h2>' + (esc(k.label) || 'Button') + '</h2><label><span>Name</span><input id="label" value="' + esc(k.label) + '" maxlength="40"></label>' + act +
+    '<h3>Colour</h3><div class="swatches">' + Object.keys(COLORS).map(c => '<button data-c="' + c + '" aria-label="' + c + '" aria-pressed="' + (c === k.color) + '" style="background:' + COLORS[c][0] + '"></button>').join('') + '</div>' +
+    '<h3>Picture</h3><div class="row"><button class="btn" id="up">Use my own picture</button><input id="emo" placeholder="or an emoji" aria-label="Emoji" maxlength="8" value="' + (i.type === 'emoji' ? esc(i.v) : '') + '"></div><input type="file" id="pic" accept="image/*" hidden>' +
+    (i.type === 'img' ? '<p style="margin-top:10px"><button class="btn" id="fit">' + (i.cover ? 'Show the whole picture' : 'Fill the button') + '</button></p>' : '') +
+    '<div class="glyphs" style="margin-top:10px">' + Object.keys(GLYPHS).map(g => '<button data-g="' + g + '" aria-label="' + g + '" aria-pressed="' + (i.type === 'glyph' && i.v === g) + '">' + glyph(g) + '</button>').join('') + '</div>' +
+    '<h3>This button</h3><div class="row">' + (a.type === 'page' || a.type === 'voice' ? '' : '<button class="btn go" id="test">Test it</button>') + '<button class="btn" id="change">Change what it does</button><button class="btn bad" id="del">Delete</button></div>');
+  const redo = () => { save(); draw(); inspect(); };
+  $('label').oninput = e => { k.label = e.target.value; draw(); }; $('label').onchange = save;
+  if ($('target')) $('target').onchange = async e => {
+    const v = a.type === 'text' ? e.target.value : e.target.value.trim().replace(/^"(.*)"$/, '$1');
+    if (a.type === 'hotkey' && v) try { await api('/api/checkkeys', { target: v }); } catch (x) { return note(x.message, true); }
+    a.target = v; save();
+  };
+  if ($('vol')) $('vol').onchange = e => { a.volume = +e.target.value; save(); };
+  if ($('vw')) $('vw').onchange = async e => {
+    const w = e.target.value;
+    delete a.search;
+    if (w === 'search') Object.assign(a, { target: '', search: SEARCHES[0][1], finish: 'none' });
+    else if (w === 'note') Object.assign(a, { target: 'note', finish: 'saveclose' });
+    else if (w === 'here') Object.assign(a, { target: '', finish: 'none' });
+    else { const at = slot, pg = page, list = await apps(); return picker('Which program?', list, p => { page = pg; slot = at; Object.assign(a, { target: p.target, finish: 'none' }); redo(); }, 'No programs found.'); }
+    redo();
+  };
+  if ($('vapp')) $('vapp').onclick = async () => { const at = slot, pg = page, list = await apps(); picker('Which program?', list, p => { page = pg; slot = at; a.target = p.target; redo(); }, 'No programs found.'); };
+  if ($('vfolder')) $('vfolder').onchange = e => { const v = e.target.value.trim().replace(/^"(.*)"$/, '$1'); if (v) a.folder = v; else delete a.folder; save(); };
+  if ($('vend')) $('vend').onchange = e => { a.finish = e.target.value; save(); };
+  if ($('vsite')) $('vsite').onchange = e => { a.search = e.target.value || 'https://'; redo(); };
+  if ($('vsearch')) $('vsearch').onchange = e => { const v = e.target.value.trim(); if (!/^https?:\/\/.+%s/.test(v)) return note('The address must start with https:// and contain %s where the words go.', true); a.search = v; save(); };
+  if ($('vphrase')) $('vphrase').onchange = e => { a.phrase = e.target.value.trim(); save(); };
+  if ($('vlang')) $('vlang').onchange = e => { a.lang = e.target.value.trim(); save(); };
+  if ($('rec')) $('rec').onclick = e => { e.preventDefault(); $('rec').textContent = 'Press the keys now'; $('rec').focus(); capture = v => { a.target = v; if (k.label === 'Shortcut') k.label = v; redo(); }; };
+  $('side').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { k.color = b.dataset.c; redo(); });
+  $('side').querySelectorAll('[data-g]').forEach(b => b.onclick = () => { k.icon = { type: 'glyph', v: b.dataset.g }; redo(); });
+  $('emo').onchange = e => { const v = e.target.value.trim(); k.icon = v ? { type: 'emoji', v } : { type: 'glyph', v: 'star' }; redo(); };
+  if ($('fit')) $('fit').onclick = () => { i.cover = !i.cover; redo(); };
+  $('up').onclick = () => $('pic').click();
+  $('pic').onchange = async e => { try { k.icon = { type: 'img', v: await upload(e.target.files[0]), cover: true }; redo(); } catch (x) { note(x.message, true); } };
+  if ($('test')) $('test').onclick = async () => {
+    const pg = page, at = slot; await saving;
+    const go = async () => { try { await api('/api/press', { page: pg, slot: at }); } catch (e) { note(e.message, true); } };
+    if (a.type === 'hotkey' || a.type === 'text') { note('Click into the program you want. Pressing in 3 seconds.'); setTimeout(go, 3000); } else go();
+  };
+  $('change').onclick = chooser;
+  $('del').onclick = () => { const ks = cur().keys, at = slot, pg = page; delete ks[at]; save(); draw(); chooser();
+    $('side').insertAdjacentHTML('beforeend', '<p style="margin-top:18px">Deleted "' + esc(k.label) + '". <button class="btn" id="undo">Undo</button></p>'); $('undo').onclick = () => { page = pg; slot = at; place(k); }; };
+}
+async function upload(f) {
+  const img = await createImageBitmap(f).catch(() => { throw new Error('That picture could not be read. Try a PNG or JPG.'); });
+  const s = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return (await api('/api/upload', { data: c.toDataURL('image/png').split(',')[1] })).icon;
+}
+/* Physical key names, so recording works with a Greek keyboard layout too */
+const CODES = { Space: 'Space', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Semicolon: ';', Equal: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Backquote: '`', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Quote: "'", NumpadMultiply: 'Num*', NumpadAdd: 'Num+', NumpadSubtract: 'Num-', NumpadDecimal: 'Num.', NumpadDivide: 'Num/', PrintScreen: 'PrintScreen', Pause: 'Pause' };
+addEventListener('keydown', e => {
+  if (!capture) return; e.preventDefault(); e.stopPropagation();
+  if (/^(Control|Shift|Alt|Meta|OS)/.test(e.code)) return;
+  const n = /^Key/.test(e.code) ? e.code[3] : /^Digit/.test(e.code) ? e.code[5] : /^Numpad\d/.test(e.code) ? 'Num' + e.code[6] : /^F\d+$/.test(e.code) ? e.code : CODES[e.code];
+  if (!n) return note('That key cannot be used.', true);
+  const done = capture; capture = null;
+  done([e.ctrlKey && 'Ctrl', e.shiftKey && 'Shift', e.altKey && 'Alt', e.metaKey && 'Win', n].filter(Boolean).join('+'));
+}, true);
+
+function pageSettings(fresh) {
+  const p = cur();
+  side('<h2>Page settings</h2><label><span>Name</span><input id="pn" maxlength="24" value="' + esc(p.name) + '"></label><div class="row"><button class="btn" id="left">Move earlier</button><button class="btn" id="right">Move later</button>' + (cfg.pages.length > 1 ? '<button class="btn bad" id="pd">Delete page</button>' : '') + '</div>');
+  $('pn').oninput = e => { p.name = e.target.value; draw(); }; $('pn').onchange = e => { p.name = e.target.value.trim() || 'Page'; save(); draw(); }; if (fresh) $('pn').select();
+  const mv = d => { const i = cfg.pages.indexOf(p), j = i + d; if (j < 0 || j >= cfg.pages.length) return; cfg.pages.splice(i, 1); cfg.pages.splice(j, 0, p); save(); draw(); };
+  $('left').onclick = () => mv(-1); $('right').onclick = () => mv(1);
+  if ($('pd')) $('pd').onclick = () => { const n = Object.keys(p.keys).length; if (n && !confirm('Delete "' + p.name + '" and its ' + n + ' buttons?')) return; cfg.pages.splice(cfg.pages.indexOf(p), 1);
+    cfg.pages.forEach(q => Object.keys(q.keys).forEach(s => { const a = q.keys[s].action; if (a.type === 'page' && a.target === p.id) delete q.keys[s]; })); page = cfg.pages[0].id; save(); draw(); idle(); };
+}
+$('obsBtn').onclick = () => {
+  const o = cfg.settings.obs; slot = null; draw();
+  side('<h2>OBS settings</h2><p>In OBS, open Tools, then WebSocket Server Settings. Tick "Enable WebSocket server", press "Show Connect Info" and copy the password here.</p><form id="f"><label><span>Password</span><input id="op" type="password" autocomplete="off" value="' + esc(o.password) + '"></label><label><span>Port</span><input id="oo" type="number" value="' + o.port + '"></label><button class="btn go">Save and test</button></form>');
+  $('f').onsubmit = async e => { e.preventDefault(); o.password = $('op').value; o.port = +$('oo').value || 4455; await save(); try { const r = await api('/api/obs', {}); note('Connected to OBS. Found ' + r.scenes.length + ' scenes.'); } catch (x) { note(x.message, true); } };
+};
+const USB = { starting: 'Looking for the phone', downloading: 'Downloading the USB tool from Google', waiting: 'No phone found. Plug it in and turn on USB debugging.', offline: 'Phone found, but the link is stuck. Reconnecting. Unlock the phone, then unplug it and plug it back in.', unauthorized: 'Tap Allow on the phone to finish connecting', connected: 'Phone connected', 'no-adb': 'USB tool not found', error: 'USB problem. See the PhoneDeck window.' };
+async function usb() { try { const u = await api('/api/usb'); $('usb').textContent = u.phone ? 'Phone connected and showing the deck' : u.usb === 'connected' ? 'Phone connected. Open the deck on it: localhost:8765' : USB[u.usb]; $('usb').className = 'usb' + (u.phone ? ' ok' : ''); } catch (e) { $('usb').textContent = 'PhoneDeck is not running'; $('usb').className = 'usb'; } setTimeout(usb, 2500); }
+(async () => { try { cfg = await api('/api/config'); draw(); idle(); usb(); } catch (e) { document.body.innerHTML = '<div class="gate"><h1>The editor could not open</h1><p>' + esc(e.message) + '</p><p>Double-click Start PhoneDeck.bat to open the editor with access.</p></div>'; } })();
+</script>
+</body>
+</html>

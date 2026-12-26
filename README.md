@@ -1,0 +1,72 @@
+# PhoneDeck
+
+Tap a button on the phone, and it happens on the PC. Works over the USB cable, no Wi-Fi needed.
+
+## Set up the Xiaomi (once)
+
+1. Settings > About phone: tap **MIUI version** (or **OS version**) seven times.
+2. Settings > Additional settings > Developer options: turn on **USB debugging**.
+3. Plug the phone into the PC. Use a cable that carries data, not only power.
+
+## Start it
+
+1. Unzip the folder somewhere permanent and double-click **Start PhoneDeck.bat**.
+2. On the phone, tick "Always allow from this computer" and tap **Allow**.
+3. The deck opens in the phone's browser. Tap **Full screen**.
+   If it doesn't open by itself, open Chrome on the phone and go to `localhost:8765`.
+4. To get an app icon: Chrome menu > **Add to Home screen**.
+
+The editor opens in your PC browser. Click an empty square to add a button.
+
+To start it with Windows: press Win+R, type `shell:startup`, press Enter, and put a shortcut
+to Start PhoneDeck.bat in that folder.
+
+## Voice typing
+
+Add a button with **Voice typing**. Tap it on the phone and talk: the phone turns your speech
+into text and the PC types it.
+
+- **Search YouTube, Google...**: when you finish, opens the results page for what you said.
+  Nothing is typed, so it works whatever window is in front.
+- **New note in Notepad**: opens a new note (saved in `Documents\PhoneDeck notes`), types what
+  you say, and saves and closes it when you finish.
+- **Type into a program**: opens it (Claude, Word, Discord...) and types into it. Choose whether
+  to press Enter at the end.
+- **Type wherever the cursor is**: types into whatever window is in front.
+
+Say **"stop typing"** (you can change the words, and give several separated by commas) or tap
+**Done** to finish. If you speak Greek, the phone may write English words in its own way
+(e.g. "Done" becomes "dan"), so add that spelling too. Say "new line",
+"full stop", "comma" or "question mark" for those. The first time, Chrome asks to use the
+microphone: tap Allow.
+
+Good to know: Chrome sends the sound to Google to turn it into text, so the phone needs Wi-Fi or
+mobile data. The PC only types into the window the dictation started in, and pauses if you click
+somewhere else.
+
+## Closing programs from the phone
+
+When a program you opened with a button has a window open, an **X** shows in the corner of its
+button. Tap the X to close it like its own X button (it may ask you to save). Hold the X for a
+second to force it closed, like End task in Task Manager.
+
+## OBS
+
+OBS 28 or newer: Tools > WebSocket Server Settings > Enable. Copy the password into
+**OBS settings** in the PhoneDeck editor.
+
+## If something doesn't work
+
+- **"No phone found"**: try another cable or USB port, and check USB debugging is on.
+- **"Tap Allow on the phone"**: unlock the phone and accept the prompt.
+- **Shortcuts do nothing in one program**: that program probably runs as administrator.
+  Right-click Start PhoneDeck.bat > Run as administrator.
+- **Shortcuts do nothing in a game**: some anti-cheat systems ignore simulated keys.
+- **Editing shortcuts** match each program's default keys. If you changed yours, press Record on the button.
+
+## Good to know
+
+- Only this PC and the phone on the cable can reach PhoneDeck. It is not on your network.
+- It goes online for two things: Google's USB tool (once, if you don't have it) and website
+  icons, which come from Google's icon service.
+- Your buttons are saved in `data\config.json`. Copy the `data` folder to back them up.
