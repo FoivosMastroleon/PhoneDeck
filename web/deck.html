@@ -99,6 +99,13 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .pvol button { min-width: 54px; height: 46px; } .pvol svg { width: 26px; height: 26px; }
 .pvol .pvn { min-width: 3.8em; color: var(--quiet); font: 500 15px var(--cond); text-align: right; }
 .pkeys { flex: 1; display: flex; gap: 8px; } .pkeys button { flex: 1; font-size: 22px; }
+.ask { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; background: rgba(10, 12, 16, .72); padding: 16px; }
+.askbox { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: var(--well); border: 1px solid var(--edge); }
+.askbox b { font: 700 22px/1.2 var(--cond); } .askbox p { margin: 0; font: 500 17px/1.4 var(--sans); white-space: pre-line; }
+.askbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.askbtns button { flex: 1 1 30%; min-height: 54px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--edge); background: none; color: var(--text); font: 600 18px var(--cond); }
+.askbtns button:first-child { background: #7fd67a; border-color: #7fd67a; color: #07260a; }
+.asklater { align-self: flex-end; border: 0; background: none; color: var(--quiet); font: 500 15px var(--sans); padding: 6px 2px; }
 .mixer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
   padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
 .mxhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .mxhead b { flex: 1; }
@@ -168,6 +175,10 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
   <div class="mxhead"><b>Volume mixer</b><button id="mxdone">Close</button></div>
   <div class="mxlist" id="mxlist"></div>
 </div>
+<div class="ask" id="ask" hidden><div class="askbox" role="alertdialog" aria-labelledby="asktitle">
+  <b id="asktitle"></b><p id="asktext"></p><div class="askbtns" id="askbtns"></div>
+  <button class="asklater" id="asklater">Decide on the PC</button>
+</div></div>
 <div class="say" id="say" role="status" hidden></div>
 <div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
 <script src="/shared.js"></script>
@@ -247,9 +258,25 @@ async function press(el) {
 let holdTimer = null, held = false;
 async function closeProgram(el, force) {
   if (navigator.vibrate) navigator.vibrate(force ? [30, 40, 60] : 12);
-  try { const r = await api('/api/close', { page, slot: el.dataset.slot, force }); say(r.message, true); }
+  try { closed(await api('/api/close', { page, slot: el.dataset.slot, force })); }
   catch (e) { oops(el, e); }
 }
+// A program asked something while closing (like "Save changes?"): show it, the tap presses it on the PC.
+function closed(r) {
+  if (!r.ask) { $('ask').hidden = true; return say(r.message, true); }
+  const q = r.ask;
+  $('asktitle').textContent = q.label + ' asks';
+  $('asktext').textContent = q.text || q.title;
+  $('askbtns').innerHTML = q.buttons.map(b => '<button>' + esc(b) + '</button>').join('');
+  [...$('askbtns').children].forEach((b, i) => b.onclick = async () => {
+    if (navigator.vibrate) navigator.vibrate(12);
+    $('askbtns').querySelectorAll('button').forEach(x => x.disabled = true);
+    try { closed(await api('/api/close/answer', { id: q.id, button: q.buttons[i] })); }
+    catch (e) { $('ask').hidden = true; oops(null, e); }
+  });
+  $('ask').hidden = false;
+}
+$('asklater').onclick = () => { $('ask').hidden = true; };
 function dropHold() { clearTimeout(holdTimer); holdTimer = null; document.querySelectorAll('.x.hold').forEach(x => x.classList.remove('hold')); }
 $('grid').addEventListener('pointerdown', e => {
   const x = e.target.closest('[data-x]');
@@ -290,6 +317,7 @@ const finishWords = () => (V.a.phrase || 'stop typing').split(',').map(p => p.tr
 async function startVoice(el) {
   if (V) return;
   if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
+  if (!navigator.onLine) return say('The phone is offline. Voice typing needs internet on the phone: turn on Wi-Fi or mobile data, then try again.');
   V = { a: el._k.action, id: null, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
   $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = '';
   $('voice').hidden = false; vstate(V.a.where === 'note' ? 'Opening Notepad' : V.a.where === 'app' ? 'Opening the program' : 'Starting'); vhint('');
@@ -319,6 +347,7 @@ function listen() {
     if (!V || V.rec !== r) return;
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { V.on = false; vstate('Microphone blocked'); vhint('Chrome is not allowed to use the microphone. Tap the icon left of the address, allow Microphone, then try again.', true); }
     else if (e.error === 'language-not-supported') { V.on = false; vstate('Language not available'); vhint('The phone cannot recognise "' + r.lang + '". Change the language in the editor.', true); }
+    else if (e.error === 'network' && !navigator.onLine) { V.on = false; vstate('Phone offline'); vhint('The phone lost its internet. Turn on Wi-Fi or mobile data, then tap the button again.', true); }
     else if (e.error === 'network' || e.error === 'audio-capture') {
       if (++V.fails >= 3) { V.on = false; vstate('Stopped'); vhint(e.error === 'network' ? 'Speech-to-text needs the phone to be online (Wi-Fi or mobile data).' : 'The microphone is busy or not working. Close other apps using it.', true); }
     }

@@ -41,14 +41,21 @@ Say **"stop typing"** (you can change the words, and give several separated by c
 microphone: tap Allow.
 
 Good to know: Chrome sends the sound to Google to turn it into text, so the phone needs Wi-Fi or
-mobile data. The PC only types into the window the dictation started in, and pauses if you click
+mobile data. If the phone is offline, the button tells you so. The PC only types into the window the dictation started in, and pauses if you click
 somewhere else.
 
 ## Closing programs from the phone
 
-When a program you opened with a button has a window open, an **X** shows in the corner of its
-button. Tap the X to close it like its own X button (it may ask you to save). Hold the X for a
+When a program, folder, file or video you opened with a button has a window open, an **X**
+shows in the corner of its button. Tap the X to close it like its own X button. Hold the X for a
 second to force it closed, like End task in Task Manager.
+
+- **Folders**: the X closes just that folder, even if it's a tab next to other folders.
+- **Files and media** (a song, a video, a PDF...): the X closes the window that opened when you
+  tapped the button, or a window showing that file's name.
+- **"Save changes?"**: if the program asks something while closing (like Notepad's *Save /
+  Don't save / Cancel*), the phone shows the same question and buttons, and your tap answers it
+  on the PC. Questions that need typing, like a file name, are left for you on the PC.
 
 ## Browser remote (Chrome tabs and a touchpad)
 

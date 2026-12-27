@@ -892,6 +892,21 @@ if WIN:
     _SetForeground = _fn(user32.SetForegroundWindow, W.BOOL, W.HWND)
     _RootOwner = _fn(user32.GetAncestor, W.HWND, W.HWND, W.UINT)
     _Post = _fn(user32.PostMessageW, W.BOOL, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+    _ClassName = _fn(user32.GetClassNameW, ctypes.c_int, W.HWND, W.LPWSTR, ctypes.c_int)
+    _Assoc = _fn(ctypes.WinDLL("shlwapi").AssocQueryStringW, ctypes.c_long, W.DWORD, W.DWORD, W.LPCWSTR,
+                 W.LPCWSTR, W.LPWSTR, ctypes.POINTER(W.DWORD))
+
+    def window_class(h):
+        buf = ctypes.create_unicode_buffer(256)
+        _ClassName(h, buf, 256)
+        return buf.value
+
+    def assoc_exe(ext):
+        """The program Windows opens this kind of file with (e.g. vlc.exe for .mp4), or ''."""
+        buf, n = ctypes.create_unicode_buffer(1024), W.DWORD(1024)
+        if _Assoc(0, 2, ext, None, buf, ctypes.byref(n)) != 0:  # ASSOCSTR_EXECUTABLE
+            return ""
+        return os.path.basename(buf.value).lower() if buf.value.lower().endswith(".exe") else ""
     _Cloak = _fn(ctypes.WinDLL("dwmapi").DwmGetWindowAttribute, ctypes.c_long, W.HWND, W.DWORD,
                  ctypes.c_void_p, W.DWORD)
 
@@ -972,6 +987,12 @@ else:
     def window_title(h):
         return ""
 
+    def window_class(h):
+        return ""
+
+    def assoc_exe(ext):
+        return ""
+
 
 def spec_matches(spec, path):
     """Does a running program (its .exe path) belong to a button's program?"""
@@ -1026,8 +1047,96 @@ def spec_for(target, looked):
     return None
 
 
+DESK_PS = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type 'using System; using System.Runtime.InteropServices; public static class PdW { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }'
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8
+$AE = [System.Windows.Automation.AutomationElement]
+$CT = [System.Windows.Automation.ControlType]
+$Desc = [System.Windows.Automation.TreeScope]::Descendants
+$Kids = [System.Windows.Automation.TreeScope]::Children
+$sh = New-Object -ComObject Shell.Application
+function Is($ct) { New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $ct) }
+function Any-Of($a, $b) { [System.Windows.Automation.OrCondition]::new([System.Windows.Automation.Condition[]]@($a, $b)) }
+function By-Class($c) { New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, $c) }
+# Classic message boxes can show their buttons and text as plain panes, so also go by window class.
+$isWin = Is $CT::Window; $isBtn = Any-Of (Is $CT::Button) (By-Class 'Button'); $isText = Any-Of (Is $CT::Text) (By-Class 'Static'); $isEdit = Any-Of (Is $CT::Edit) (By-Class 'Edit')
+$bar = @('Close', 'Minimize', 'Maximize', 'Restore')  # a window's own title-bar buttons
+# A question a program shows while closing: its own dialog window, or a panel inside its window
+# (like Notepad's "Do you want to save changes?"). It must have some text and a few buttons.
+function Find-Dialog($hwnd, $dlgs) {
+  $roots = @()
+  foreach ($x in @($dlgs)) { if ($x) { try { $roots += ,@($AE::FromHandle([IntPtr][long]$x), $true) } catch {} } }
+  try { $roots += ,@($AE::FromHandle([IntPtr][long]$hwnd), $false) } catch {}
+  foreach ($r in $roots) {
+    $root = $r[0]
+    $cands = @(if ($r[1]) { $root } else { foreach ($w in $root.FindAll($Desc, $isWin)) { if (-not $w.Current.IsOffscreen) { $w } } })
+    [array]::Reverse($cands)
+    foreach ($d in $cands) {
+      $btns = @(foreach ($b in $d.FindAll($Desc, $isBtn)) { $c = $b.Current; if ($c.Name -and $c.IsEnabled -and -not $c.IsOffscreen -and $bar -notcontains $c.AutomationId) { $b } })
+      if ($btns.Count -lt 1 -or $btns.Count -gt 6) { continue }
+      $names = @($btns | ForEach-Object { $_.Current.Name })
+      $texts = @(foreach ($t in $d.FindAll($Desc, $isText)) { $n = $t.Current.Name; if ($n -and $names -notcontains $n -and $n -ne $d.Current.Name) { $n } }) | Select-Object -Unique -First 4
+      if (-not $texts) { continue }
+      return @{ btns = $btns; names = $names; title = $d.Current.Name; text = (@($texts) -join "`n"); typing = [bool]$d.FindFirst($Desc, $isEdit) }
+    }
+  }
+  return $null
+}
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  try {
+    $q = ConvertFrom-Json $line
+    if ($q.op -eq 'folders') {
+      $r = @{ list = @(foreach ($w in @($sh.Windows())) { try { $p = $w.Document.Folder.Self.Path; if ($p) { @{ hwnd = [long]$w.HWND; path = $p } } } catch {} }) }
+    } elseif ($q.op -eq 'quitfolder') {
+      $n = 0
+      foreach ($w in @($sh.Windows())) { try { if ($w.Document.Folder.Self.Path.TrimEnd('\') -ieq $q.path.TrimEnd('\')) { $w.Quit(); $n++ } } catch {} }
+      $r = @{ n = $n }
+    } elseif ($q.op -eq 'dialog') {
+      $d = Find-Dialog $q.hwnd $q.dlgs
+      $r = if ($d) { @{ found = $true; title = $d.title; text = $d.text; buttons = $d.names; typing = $d.typing } } else { @{ found = $false } }
+    } elseif ($q.op -eq 'press') {
+      $d = Find-Dialog $q.hwnd $q.dlgs
+      $b = if ($d) { $d.btns | Where-Object { $_.Current.Name -eq $q.button } | Select-Object -First 1 }
+      if (-not $b) { throw 'GONE' }
+      $ip = $null
+      if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$ip)) { $ip.Invoke() }
+      else { [void][PdW]::PostMessage([IntPtr][long]$b.Current.NativeWindowHandle, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }  # BM_CLICK
+      $r = @{ ok = $true }
+    } else { throw 'Unknown request' }
+  } catch { $r = @{ error = "$($_.Exception.Message)" } }
+  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress -Depth 6))
+  [Console]::Out.Flush()
+}
+"""
+
+FILE_SKIP = (".exe", ".lnk", ".url", ".bat", ".cmd", ".ps1")
+CONSOLES = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS"}  # e.g. PhoneDeck's own window
+
+
+def look_for(target):
+    """What the window of a folder or a file looks like: ('folder', path) or
+    ('file', name, name without extension, program). None for programs and links."""
+    if not target or re.match(r"^[a-zA-Z][a-zA-Z0-9+.\-]+:", target):
+        return None
+    try:
+        if os.path.isdir(target):
+            return ("folder", os.path.normcase(os.path.normpath(target)))
+        if os.path.isfile(target) and not target.lower().endswith(FILE_SKIP):
+            f = Path(target)
+            return ("file", f.name.lower(), f.stem.lower(), assoc_exe(f.suffix))
+    except OSError:
+        pass
+    return None
+
+
 class Programs:
-    """Knows which program each button opens, whether it has a window open, and closes it."""
+    """Knows which program each button opens, whether it has a window open, and closes it.
+
+    Folders, files and media have no program of their own: for those it remembers the window
+    that came up when the button was tapped, and also knows them by their name in a title."""
 
     def __init__(self, store):
         self.store = store
@@ -1036,7 +1145,89 @@ class Programs:
         self.open = []           # "page:slot" of buttons whose program has a window
         self.wanted_until = 0
         self.kick = threading.Event()
+        self.looks = {}
+        self.owned = {}          # "page:slot" -> windows that came up when that button was tapped
+        self.asks = {}           # questions a closing program asked, waiting for the phone
+        self.ps = PsHelper(DESK_PS, "the open windows")
         threading.Thread(target=self._run, daemon=True).start()
+
+    def look(self, target):
+        if target not in self.looks:
+            self.looks[target] = look_for(target)
+        return self.looks[target]
+
+    def folders(self):
+        try:
+            return [(f["hwnd"], os.path.normcase(os.path.normpath(f["path"])))
+                    for f in self.ps.ask({"op": "folders"})["list"]]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            log("Could not list the open folders:", e)
+            return []
+
+    def snapshot(self):
+        return {h for h, _, _ in app_windows()}
+
+    @staticmethod
+    def dialogs(h, pid):
+        """Message boxes of that program, and windows that belong to its window."""
+        out = []
+        if WIN:
+            def each(w, _):
+                if w != h and _Visible(w) and (_GetWindow(w, 4) == h or (
+                        window_class(w) == "#32770" and window_pid(w) == pid)):
+                    out.append(w)
+                return True
+            cb = WNDENUMPROC(each)
+            _EnumWindows(cb, 0)
+        return out
+
+    def track(self, key, target, before):
+        """After a tap on a folder/file/media button: remember the window it brought up."""
+        lk = self.look(target)
+        if not WIN or (lk and lk[0] == "folder"):  # folders are found by their path instead
+            return
+
+        def watch():
+            end = time.time() + 10
+            while time.time() < end:
+                time.sleep(0.3)
+                h = foreground()
+                if not h or not _Visible(h) or window_class(h) in CONSOLES:
+                    continue
+                title = window_title(h).lower()
+                named = lk and lk[0] == "file" and (lk[1] in title or lk[2] in title)
+                if h not in before or named:
+                    path = (process_path(window_pid(h)) or "").lower()
+                    if path.endswith("\\explorer.exe") or window_pid(h) == os.getpid():
+                        continue  # the taskbar or the desktop, not what was opened
+                    self.owned.setdefault(key, set()).add(h)
+                    self.kick.set()
+                    return
+        threading.Thread(target=watch, daemon=True).start()
+
+    def others(self, key, lk, wins, paths, folders):
+        """The windows of a folder/file/media button, as [(hwnd, pid, title)]."""
+        out, seen = [], set()
+        by = {h: (pids, title) for h, pids, title in wins}
+        for h in list(self.owned.get(key, ())):
+            if not (_IsWindow(h) and _Visible(h)):
+                self.owned[key].discard(h)
+            elif h not in seen:
+                seen.add(h)
+                out.append((h, window_pid(h), window_title(h)))
+        if lk and lk[0] == "folder":
+            for h, path in folders or ():
+                if path == lk[1] and h in by and h not in seen:
+                    seen.add(h)
+                    out.append((h, next(iter(by[h][0])), by[h][1]))
+        elif lk and lk[0] == "file" and lk[3]:
+            for h, pids, title in wins:
+                t = title.lower()
+                if h not in seen and (lk[1] in t or re.search(r"(^|\W)%s($|\W)" % re.escape(lk[2]), t)) \
+                        and any(os.path.basename((paths.get(p) or "").lower()) == lk[3] for p in pids):
+                    seen.add(h)
+                    out.append((h, next(iter(pids)), title))
+        return out
 
     def targets(self):
         with self.store.lock:
@@ -1095,10 +1286,14 @@ class Programs:
                 paths, wins = {}, app_windows()
                 for pid in {p for _, pids, _ in wins for p in pids}:
                     paths[pid] = process_path(pid)
+                keys = [(pg, s, t) for pg, s, t in keys if self._is_open_key(pg, s)]
+                need = any(not self.specs.get(t) and (self.look(t) or ("",))[0] == "folder"
+                           for _, _, t in keys)
+                folders = self.folders() if need else []
                 self.open = ["%s:%s" % (pg, s) for pg, s, t in keys
-                             if self._is_open_key(pg, s) and any(
-                                 spec_matches(self.specs.get(t), paths.get(p))
-                                 for _, pids, _ in wins for p in pids)]
+                             if (any(spec_matches(self.specs.get(t), paths.get(p))
+                                     for _, pids, _ in wins for p in pids) if self.specs.get(t)
+                                 else self.others("%s:%s" % (pg, s), self.look(t), wins, paths, folders))]
             except Exception as e:  # keep watching; one bad lookup must not stop the X buttons
                 log("Program watch:", e)
 
@@ -1106,10 +1301,10 @@ class Programs:
         a = self.store.action(page, slot)
         return bool(a) and a["type"] == "open"
 
-    def close(self, target, label, force):
+    def close(self, target, label, force, key=""):
         spec = self.spec(target)
         if not spec:
-            raise ValueError("PhoneDeck can't tell which program %s is, so it can't close it." % label)
+            return self.close_other(target, label, force, key)
         if spec[0] == "dir" and len(Path(spec[1]).parts) < 3:
             raise ValueError("PhoneDeck won't close everything in " + spec[1])
         me = os.getpid()
@@ -1123,7 +1318,7 @@ class Programs:
             if len(refused) == len(wins):
                 raise OSError(label + " runs as administrator, so Windows won't let PhoneDeck close "
                               "it. Start PhoneDeck as administrator too.")
-            return "Closing %s. If it won't close, hold the X to force it." % label
+            return self.after_close(wins, label)
         procs = [(pid, path) for pid in all_pids() if pid != me
                  for path in [process_path(pid)] if spec_matches(spec, path)]
         if not procs:
@@ -1139,7 +1334,85 @@ class Programs:
         if not ended:
             raise OSError(label + " runs as administrator, so Windows won't let PhoneDeck end it. "
                           "Start PhoneDeck as administrator too.")
-        return "Ended " + label + "."
+        return {"message": "Ended " + label + "."}
+
+    def close_other(self, target, label, force, key):
+        """The X of a folder, file or media button."""
+        lk = self.look(target)
+        wins_all = app_windows()
+        paths = {p: process_path(p) for _, pids, _ in wins_all for p in pids}
+        folders = self.folders() if lk and lk[0] == "folder" else []
+        wins = self.others(key, lk, wins_all, paths, folders)
+        if not wins:
+            raise ValueError(label + " has no window open." if lk else
+                             "PhoneDeck doesn't know which window %s opened. Tap the button, then "
+                             "the X." % label)
+        if lk and lk[0] == "folder":
+            if force:
+                raise ValueError("A folder closes with a tap on the X; there is nothing to force.")
+            self.ps.ask({"op": "quitfolder", "path": lk[1]})  # just that folder, not the other tabs
+            return {"message": "Closed the %s folder." % label}
+        if any(os.path.basename((paths.get(pid) or process_path(pid) or "").lower()) in PROTECTED
+               for _, pid, _ in wins):
+            raise ValueError("That window is part of Windows, so PhoneDeck won't close it.")
+        if force:
+            ended = 0
+            for pid in {pid for _, pid, _ in wins if pid != os.getpid()}:
+                h = _OpenProcess(0x0001, False, pid)
+                if h:
+                    ended += bool(_Terminate(h, 1))
+                    _CloseHandle(h)
+            if not ended:
+                raise OSError("Windows won't let PhoneDeck end it. Start PhoneDeck as administrator.")
+            return {"message": "Ended " + label + "."}
+        for h, _, _ in wins:
+            _Post(h, 0x0010, 0, 0)  # WM_CLOSE, like the window's own X
+        return self.after_close(wins, label)
+
+    def after_close(self, wins, label, answered=False):
+        """Wait a moment: closed, or is the program asking something (like "Save changes?")?"""
+        live = [(h, pid) for h, pid, _ in wins]
+        end = time.time() + 3
+        while time.time() < end:
+            time.sleep(0.4)
+            live = [(h, pid) for h, pid in live if _IsWindow(h) and _Visible(h)]
+            if not live:
+                return {"message": "Closed %s." % label}
+            for h, pid in live:
+                try:
+                    d = self.ps.ask({"op": "dialog", "hwnd": h, "dlgs": self.dialogs(h, pid)},
+                                    timeout=8)
+                except (OSError, ValueError) as e:
+                    log("Could not read the window's question:", e)
+                    d = {}
+                if not d.get("found"):
+                    continue
+                if d.get("typing"):
+                    return {"message": "%s is asking something on the PC that needs typing, like a "
+                                       "file name. Finish it there." % label}
+                now = time.time()
+                self.asks = {k: v for k, v in self.asks.items() if v["until"] > now}
+                aid = secrets.token_urlsafe(9)
+                self.asks[aid] = {"hwnd": h, "pid": pid, "label": label, "wins": wins,
+                                  "until": now + 600}
+                return {"ask": {"id": aid, "label": label, "title": d.get("title") or label,
+                                "text": d.get("text") or "", "buttons": (d.get("buttons") or [])[:6]}}
+        if answered:
+            return {"message": "%s stays open." % label}
+        return {"message": "Closing %s. If it won't close, hold the X to force it." % label}
+
+    def answer(self, aid, button):
+        """The phone picked one of the question's buttons: press it on the PC."""
+        a = self.asks.pop(aid, None)
+        if not a or a["until"] < time.time():
+            raise ValueError("That question is gone. Check the PC.")
+        try:
+            self.ps.ask({"op": "press", "hwnd": a["hwnd"], "dlgs": self.dialogs(a["hwnd"], a["pid"]),
+                         "button": str(button)},
+                        timeout=8)
+        except ValueError:
+            raise ValueError("That question is no longer showing on the PC.")
+        return self.after_close(a["wins"], a["label"], answered=True)
 
 
 # ------------------------------------------------------------ voice typing
@@ -2177,16 +2450,25 @@ class Handler(BaseHTTPRequestHandler):
                 a = app.store.action(req["page"], req["slot"])
                 if not a:
                     raise ValueError("That button no longer exists")
+                follow = a["type"] == "open" and not app.programs.spec(a.get("target") or "")
+                before = app.programs.snapshot() if follow else None
                 msg = run_action(a, app)
+                if follow:  # a folder, file or media: remember its window for the X
+                    app.programs.track("%s:%s" % (req["page"], req["slot"]), a.get("target") or "",
+                                       before)
                 return self.reply(200, {"ok": True, "message": msg} if msg else {"ok": True})
             if path == "/api/close":
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "open":
                     raise ValueError("That button no longer opens a program")
-                msg = app.programs.close(k["action"].get("target") or "", k["label"] or "It",
-                                         bool(req.get("force")))
+                r = app.programs.close(k["action"].get("target") or "", k["label"] or "It",
+                                       bool(req.get("force")), "%s:%s" % (req["page"], req["slot"]))
                 app.programs.kick.set()
-                return self.reply(200, {"message": msg})
+                return self.reply(200, r)
+            if path == "/api/close/answer":
+                r = app.programs.answer(req.get("id") or "", req.get("button") or "")
+                app.programs.kick.set()
+                return self.reply(200, r)
             if path == "/api/voice/start":
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "voice":
