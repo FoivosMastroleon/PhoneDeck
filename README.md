@@ -26,6 +26,13 @@ to Start PhoneDeck.bat in that folder.
 Add a button with **Voice typing**. Tap it on the phone and talk: the phone turns your speech
 into text and the PC types it.
 
+- **Say it, then choose where** (one button for everything): talk, say your finish word, and the
+  phone shows where it goes: **Send here** (types it in the window in front and presses Enter),
+  **Type here** (no Enter), Google, YouTube, Spotify, Images, **Ask Claude** (opens claude.ai in
+  the browser and sends it), Discord, Messenger or Instagram (the chat that is open on the PC),
+  **Save a note**, or **Reply to** a message that just came in. Start with the place to skip the
+  choice: "YouTube lofi music", "Google weather Athens", "Claude what is...". Nothing reaches the
+  PC until you pick.
 - **Search YouTube, Google...**: when you finish, opens the results page for what you said.
   Nothing is typed, so it works whatever window is in front.
 - **New note in Notepad**: opens a new note (saved in `Documents\PhoneDeck notes`), types what
@@ -56,6 +63,26 @@ second to force it closed, like End task in Task Manager.
 - **"Save changes?"**: if the program asks something while closing (like Notepad's *Save /
   Don't save / Cancel*), the phone shows the same question and buttons, and your tap answers it
   on the PC. Questions that need typing, like a file name, are left for you on the PC.
+
+## Idle screen (a desk clock)
+
+When the phone hasn't been touched for a while, it shows a big clock and the date, the song or
+video playing on the PC, and the graphics card temperature with how busy the CPU and GPU are.
+Touch it to get your buttons back (that touch doesn't press anything). In the editor, press
+**Idle screen** at the top to choose after how long it shows (or turn it off), pick a background
+picture (a wide one, the phone is sideways), how dark the picture is made, and what it shows.
+It doesn't come on over the player, the PC status, screen mirroring or other open screens.
+Only the graphics card temperature is shown: Windows doesn't give the CPU temperature without
+installing a driver.
+
+## Touchpad for what you open
+
+After a button opens a program, game, folder, file or website, the phone shows a touchpad for it:
+drag to move the mouse, tap to click (two fingers for right-click), drag the striped edge to
+scroll, and hold **Click** to drag. On the left are keys (Esc, Tab, ⌫, Page up/down, F11...) and a
+box to type into it; keys and typing go to what the button opened, which is brought to the front
+first. **Close** returns to your buttons. Don't want it for a button? Untick **Open the touchpad on
+the phone after it opens** in the editor.
 
 ## Browser remote (Chrome tabs and a touchpad)
 
@@ -116,6 +143,13 @@ When a Facebook, Messenger or Instagram message reaches the PC (as a Windows not
 Chrome, Edge or their apps), the phone shows it as a chat bubble: a round head with the sender's
 photo and a short preview. Tap the head to read the messages, then **Open in Messenger /
 Instagram** to continue on the phone in its app (through the USB cable), or ✕ to dismiss.
+
+**Reply** answers by voice without leaving your game: say your answer and your finish word. The
+PC opens messenger.com (or instagram.com) in a new tab, opens the chat of the person who wrote,
+types your answer and sends it, closes the tab and brings your game back. It only sends if it
+finds that person's chat by their exact name and the chat's header shows that name; otherwise it
+sends nothing and tells you to open it on the phone. The website must be signed in in Chrome on
+the PC.
 Nothing else is read: other apps' notifications are ignored. This works during games too,
 because Windows keeps the notifications even when it hides them.
 

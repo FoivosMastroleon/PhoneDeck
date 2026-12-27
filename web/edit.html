@@ -74,12 +74,18 @@ input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
 @keyframes notein { from { opacity: 0; transform: translateY(16px) scale(.92); } }
 .gate { padding: 60px 24px; max-width: 34em; }
 .themeb { min-width: 108px; }
+.zprev { position: relative; height: 150px; margin: 6px 0 12px; border-radius: 18px; overflow: hidden; display: flex; align-items: flex-end; padding: 12px 16px; color: #fff; background: #222 center / cover no-repeat; box-shadow: var(--sink-sm); }
+.zprev::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0, var(--dim, .35)); }
+.zprev b { position: relative; z-index: 1; font: 700 54px/.9 var(--cond); }
+.zprev.none { color: var(--text); background: radial-gradient(60% 80% at 15% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%), var(--bg); }
+.zprev.none::after { display: none; }
+label.check { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; font-weight: 600; cursor: pointer; }
 @media (max-width: 1000px) { body { display: block; } .side { max-height: none; position: static; margin-top: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<header><h1>PhoneDeck</h1><div class="usb" id="usb">Looking for the phone</div><button class="btn themeb" id="themeb"></button><button class="btn" id="obsBtn">OBS settings</button></header>
+<header><h1>PhoneDeck</h1><div class="usb" id="usb">Looking for the phone</div><button class="btn themeb" id="themeb"></button><button class="btn" id="idleBtn">Idle screen</button><button class="btn" id="obsBtn">OBS settings</button></header>
 <main class="stage">
   <div class="tabs" id="tabs"></div>
   <div class="phone"><div class="grid" id="grid"></div></div>
@@ -163,7 +169,7 @@ const KINDS = [['apps', 'app', 'Program'], ['games', 'gamepad', 'Steam or Epic g
   ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['browser', 'tabs', 'Browser remote (tabs, mouse)'], ['screenshot', 'shot', 'Screenshot (screen under the mouse)'], ['nowplaying', 'music', 'Now playing (song, controls, volume)'], ['spotify', 'music', 'Spotify (opens it, with a player)'], ['mixer', 'volup', 'Volume mixer (a slider per app)'], ['power', 'power', 'Lock, sleep, restart, shut down'], ['status', 'gauge', 'PC status (CPU, memory, GPU...)'], ['speedtest', 'speed', 'Internet speed test'], ['screen', 'monitor', 'See the PC screen (mirror)'], ['page', 'star', 'Go to a page']];
 const VOICE = { phrase: 'stop typing', lang: '' };
 const BROWSER_LIST = [{ name: 'Chrome', b: 'chrome', u: 'https://www.google.com/chrome/' }, { name: 'Edge', b: 'msedge', u: 'https://www.microsoft.com/edge' }, { name: 'Brave', b: 'brave', u: 'https://brave.com/' }];
-const VOICE_START = [{ name: 'Search YouTube, Google...', source: 'Opens the results for what you say', w: 'search' }, { name: 'New note in Notepad', source: 'Saves it when you finish', w: 'note' }, { name: 'Type into a program', source: 'Claude, Word, Discord...', w: 'app' }, { name: 'Type wherever the cursor is', source: 'Any window in front', w: 'here' }];
+const VOICE_START = [{ name: 'Say it, then choose where', source: 'Search, Claude, chats, a note, the window in front: pick after you speak', w: 'say' }, { name: 'Search YouTube, Google...', source: 'Opens the results for what you say', w: 'search' }, { name: 'New note in Notepad', source: 'Saves it when you finish', w: 'note' }, { name: 'Type into a program', source: 'Claude, Word, Discord...', w: 'app' }, { name: 'Type wherever the cursor is', source: 'Any window in front', w: 'here' }];
 const SEARCHES = [['YouTube', 'https://www.youtube.com/results?search_query=%s'], ['Google', 'https://www.google.com/search?q=%s'], ['Google Images', 'https://www.google.com/search?tbm=isch&q=%s'], ['Wikipedia', 'https://en.wikipedia.org/w/index.php?search=%s'], ['Spotify', 'https://open.spotify.com/search/%s']];
 async function apps() { if (!cache.apps) { side('<h2>Looking on your PC</h2><p>This takes a few seconds the first time.</p>'); cache.apps = (await api('/api/find', { kind: 'apps' })).items; } return cache.apps; }
 function chooser() {
@@ -235,6 +241,7 @@ async function start(kind) {
     else if (kind === 'screenshot') place(mk('Screenshot', 'shot', 'slate', { type: 'screenshot' }));
     else if (kind === 'browser') picker('Which browser?', BROWSER_LIST, x => withIcon(mk(x.name, 'tabs', 'blue', { type: 'browser', target: x.b }), { url: x.u }));
     else if (kind === 'voice') picker('Voice typing', VOICE_START, async x => {
+      if (x.w === 'say') return place(mk('Say it', 'mic', 'violet', Object.assign({ type: 'voice', target: '', say: true, finish: 'none' }, VOICE)));
       if (x.w === 'search') return picker('Search where?', SEARCHES.map(s => ({ name: s[0], source: '', s })), y => withIcon(mk(y.s[0] + ' search', 'mic', 'red', Object.assign({ type: 'voice', target: '', search: y.s[1], finish: 'none' }, VOICE)), { url: y.s[1] }));
       if (x.w === 'note') return place(mk('Voice note', 'mic', 'green', Object.assign({ type: 'voice', target: 'note', finish: 'saveclose' }, VOICE)));
       if (x.w === 'here') return place(mk('Voice typing', 'mic', 'teal', Object.assign({ type: 'voice', target: '', finish: 'none' }, VOICE)));
@@ -261,20 +268,23 @@ function inspect() {
   if (['open', 'url', 'sound'].includes(a.type)) act = '<label><span>' + WHAT[a.type] + '</span><input id="target" value="' + esc(a.target) + '" spellcheck="false"></label>';
   if (a.type === 'sound') act += '<label><span>Volume</span><input id="vol" type="range" min="0" max="100" value="' + a.volume + '"></label><p>Press once to play, again to stop. It plays on the PC, so OBS picks it up with your desktop audio.</p>';
   if (a.type === 'text') act = '<label><span>Text to type</span><textarea id="target" rows="3">' + esc(a.target) + '</textarea></label><p>Anyone holding the phone can press this, so do not put passwords here.</p>';
+  if (a.type === 'open' || a.type === 'url') act += '<label class="check"><input type="checkbox" id="vtouch"' + (a.touch === false ? '' : ' checked') + '> Open the touchpad on the phone after it opens</label><p>The touchpad moves the mouse and clicks on the PC, and has keys (Enter, Esc, arrows...) and a box to type into ' + (a.type === 'url' ? 'the browser' : 'this program') + '. Close it to get back to your buttons.</p>';
   if (a.type === 'open') act += '<p>On the phone, an X shows in the corner of this button while the program has a window open. Tap the X to close it like its own X button; hold it for a second to force it closed, like End task.</p>';
   if (a.type === 'voice') {
-    const w = a.search ? 'search' : a.target === 'note' ? 'note' : a.target ? 'app' : 'here', ends = w === 'note' ? [['saveclose', 'Save the note and close it'], ['save', 'Save the note, keep it open'], ['none', 'Nothing']] : [['enter', 'Press Enter (sends a chat message)'], ['none', 'Nothing, so I can check it first']];
+    const w = a.say ? 'say' : a.search ? 'search' : a.target === 'note' ? 'note' : a.target ? 'app' : 'here', ends = w === 'note' ? [['saveclose', 'Save the note and close it'], ['save', 'Save the note, keep it open'], ['none', 'Nothing']] : [['enter', 'Press Enter (sends a chat message)'], ['none', 'Nothing, so I can check it first']];
     const known = SEARCHES.find(s => s[1] === a.search);
     act = '<label><span>Where the words go</span><select id="vw">' + VOICE_START.map(x => '<option value="' + x.w + '"' + (x.w === w ? ' selected' : '') + '>' + x.name + '</option>').join('') + '</select></label>' +
       (w === 'search' ? '<label><span>Search on</span><select id="vsite">' + SEARCHES.map(s => '<option value="' + esc(s[1]) + '"' + (s === known ? ' selected' : '') + '>' + s[0] + '</option>').join('') + '<option value=""' + (known ? '' : ' selected') + '>Another website</option></select></label>' +
         (known ? '' : '<label><span>Search address (%s is where your words go)</span><input id="vsearch" value="' + esc(a.search) + '" placeholder="https://example.com/search?q=%s" spellcheck="false"></label>') : '') +
       (w === 'app' ? '<label><span>Program to open first</span><div class="row"><input id="target" value="' + esc(a.target) + '" spellcheck="false"><button class="btn" id="vapp">Choose</button></div></label>' : '') +
       (w === 'note' ? '<label><span>Notes are saved in</span><input id="vfolder" value="' + esc(a.folder || '') + '" placeholder="Documents\\PhoneDeck notes" spellcheck="false"></label>' : '') +
-      (w === 'search' ? '<p>When you finish, the results page for what you said opens on the PC. Nothing is typed, so it does not matter which window is in front.</p>' :
+      (w === 'say' ? '<p>Talk, then say a finish word (or tap Done). The phone shows where to send it: the window in front (with or without Enter), Google, YouTube, Spotify, Claude, Discord, Messenger, Instagram, a note, or a reply to a message that just came in. Start with a place, like "YouTube lofi music" or "Claude what is...", and it goes straight there.</p>' :
+      w === 'search' ? '<p>When you finish, the results page for what you said opens on the PC. Nothing is typed, so it does not matter which window is in front.</p>' :
         '<label><span>When you finish</span><select id="vend">' + ends.map(e => '<option value="' + e[0] + '"' + (e[0] === a.finish ? ' selected' : '') + '>' + e[1] + '</option>').join('') + '</select></label>') +
       '<label><span>Words that finish (separate several with commas)</span><input id="vphrase" value="' + esc(a.phrase || '') + '" placeholder="stop typing"></label>' +
       '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language (or e.g. en-US, el-GR)" spellcheck="false"></label>' +
-      '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>';
+      (w === 'say' ? '<p>The phone turns speech into text (Chrome sends the sound to Google to do this) and nothing reaches the PC until you pick a place. Replies to messages work the same way: tap Reply on a message bubble.</p>' :
+      '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>');
   }
   if (a.type === 'power') act = '<label><span>What it does</span><select id="pwop">' + [['lock', 'Lock'], ['sleep', 'Sleep'], ['restart', 'Restart'], ['shutdown', 'Shut down'], ['signout', 'Sign out']].map(o => '<option value="' + o[0] + '"' + (o[0] === a.target ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><p>The phone always asks "Are you sure?" before doing it, so a stray tap does nothing.</p>';
   if (a.type === 'status') act = '<p>The button shows CPU, memory and graphics card temperature. Tap it on the phone for the details: every processor core, memory, graphics card, network speed, disks and the busiest programs.</p>';
@@ -302,11 +312,13 @@ function inspect() {
     if (a.type === 'hotkey' && v) try { await api('/api/checkkeys', { target: v }); } catch (x) { return note(x.message, true); }
     a.target = v; save();
   };
+  if ($('vtouch')) $('vtouch').onchange = e => { if (e.target.checked) delete a.touch; else a.touch = false; save(); };
   if ($('vol')) $('vol').onchange = e => { a.volume = +e.target.value; save(); };
   if ($('vw')) $('vw').onchange = async e => {
     const w = e.target.value;
-    delete a.search;
-    if (w === 'search') Object.assign(a, { target: '', search: SEARCHES[0][1], finish: 'none' });
+    delete a.search; delete a.say;
+    if (w === 'say') Object.assign(a, { target: '', say: true, finish: 'none' });
+    else if (w === 'search') Object.assign(a, { target: '', search: SEARCHES[0][1], finish: 'none' });
     else if (w === 'note') Object.assign(a, { target: 'note', finish: 'saveclose' });
     else if (w === 'here') Object.assign(a, { target: '', finish: 'none' });
     else { const at = slot, pg = page, list = await apps(); return picker('Which program?', list, p => { page = pg; slot = at; Object.assign(a, { target: p.target, finish: 'none' }); redo(); }, 'No programs found.'); }
@@ -366,6 +378,44 @@ function pageSettings(fresh) {
   if ($('pd')) $('pd').onclick = () => { const n = Object.keys(p.keys).length; if (n && !confirm('Delete "' + p.name + '" and its ' + n + ' buttons?')) return; cfg.pages.splice(cfg.pages.indexOf(p), 1);
     cfg.pages.forEach(q => Object.keys(q.keys).forEach(s => { const a = q.keys[s].action; if (a.type === 'page' && a.target === p.id) delete q.keys[s]; })); page = cfg.pages[0].id; save(); draw(); idle(); };
 }
+/* ---------- idle screen: a desk clock on the phone after it has not been touched for a while ---------- */
+async function bigPicture(f) {
+  if (f.type === 'image/gif' && f.size < 8e6) {  // keep a moving GIF moving
+    const b = await f.arrayBuffer(); let t = ''; new Uint8Array(b).forEach(x => t += String.fromCharCode(x));
+    return (await api('/api/upload', { data: btoa(t) })).icon;
+  }
+  const img = await createImageBitmap(f).catch(() => { throw new Error('That picture could not be read. Try a PNG or JPG.'); });
+  const s = Math.min(1, 2400 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return (await api('/api/upload', { data: c.toDataURL('image/jpeg', .88).split(',')[1] })).icon;
+}
+function idleSettings() {
+  const z = cfg.settings.idle = Object.assign({ after: 0, image: '', dim: 35, song: true, temp: true }, cfg.settings.idle);
+  slot = null; draw();
+  const opt = (list, v) => list.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('');
+  side('<h2>Idle screen</h2><p>When the phone has not been touched for a while, it shows a big clock, the song playing and how warm the PC is, like a desk display. Touch it to get your buttons back.</p>' +
+    '<label><span>Show it after</span><select id="zafter">' + opt([[0, 'Never (turned off)'], [1, '1 minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 hour']], z.after) + '</select></label>' +
+    '<label style="margin-bottom:0"><span>Background picture</span></label><div class="zprev' + (z.image ? '' : ' none') + '" id="zprev"><b>' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</b></div>' +
+    '<div class="row"><label class="btn" style="margin:0">Choose picture<input type="file" id="zpic" accept="image/*" hidden></label>' + (z.image ? '<button class="btn" id="znopic">Remove picture</button>' : '') + '</div>' +
+    (z.image ? '<label><span>Darken the picture (so the clock stays easy to read)</span><select id="zdim">' + opt([[0, 'Not at all'], [20, 'A little'], [35, 'Medium'], [55, 'A lot']], z.dim) + '</select></label>' : '') +
+    '<label class="check"><input type="checkbox" id="zsong"' + (z.song ? ' checked' : '') + '> Show the song playing on the PC</label>' +
+    '<label class="check"><input type="checkbox" id="ztemp"' + (z.temp ? ' checked' : '') + '> Show the graphics card temperature and how busy the PC is</label>' +
+    '<p>Pick a wide picture: the phone is held sideways. To see it quickly, choose 1 minute and leave the phone alone.</p>');
+  const look = () => { const p = $('zprev'); p.style.backgroundImage = z.image ? 'url("/icons/' + z.image + '")' : ''; p.style.setProperty('--dim', z.dim / 100); };
+  look();
+  $('zafter').onchange = e => { z.after = +e.target.value; save(); };
+  if ($('zdim')) $('zdim').onchange = e => { z.dim = +e.target.value; look(); save(); };
+  $('zsong').onchange = e => { z.song = e.target.checked; save(); };
+  $('ztemp').onchange = e => { z.temp = e.target.checked; save(); };
+  $('zpic').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    note('Saving the picture...');
+    try { z.image = await bigPicture(f); if (!z.after) z.after = 5; await save(); note('Picture saved. It shows on the phone when the idle screen comes on.'); idleSettings(); }
+    catch (x) { note(x.message, true); }
+  };
+  if ($('znopic')) $('znopic').onclick = () => { z.image = ''; save(); idleSettings(); };
+}
+$('idleBtn').onclick = idleSettings;
 $('obsBtn').onclick = () => {
   const o = cfg.settings.obs; slot = null; draw();
   side('<h2>OBS settings</h2><p>In OBS, open Tools, then WebSocket Server Settings. Tick "Enable WebSocket server", press "Show Connect Info" and copy the password here.</p><form id="f"><label><span>Password</span><input id="op" type="password" autocomplete="off" value="' + esc(o.password) + '"></label><label><span>Port</span><input id="oo" type="number" value="' + o.port + '"></label><button class="btn go">Save and test</button></form>');

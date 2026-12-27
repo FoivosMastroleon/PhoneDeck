@@ -88,6 +88,27 @@ def default_config():
     }
 
 
+IDLE_DEFAULT = {"after": 0, "image": "", "dim": 35, "song": True, "temp": True}
+
+
+def clean_idle(v):
+    """The idle screen's settings, checked: minutes before it shows (0 = never), a picture
+    from data/icons, how dark the picture is made, and what it shows."""
+    v = v if isinstance(v, dict) else {}
+    out = dict(IDLE_DEFAULT)
+    try:
+        out["after"] = max(0, min(120, int(v.get("after", 0))))
+        out["dim"] = max(0, min(80, int(v.get("dim", 35))))
+    except (TypeError, ValueError):
+        pass
+    img = str(v.get("image") or "")
+    if re.match(r"^[0-9a-f]{20}\.(png|jpg|gif|webp)$", img) and (ICONS / img).is_file():
+        out["image"] = img
+    out["song"] = v.get("song") is not False
+    out["temp"] = v.get("temp") is not False
+    return out
+
+
 class Store:
     def __init__(self):
         self.lock = threading.RLock()
@@ -115,6 +136,7 @@ class Store:
             raise ValueError("Grid must be 2-8 columns and 1-6 rows")
         if not pages or not all(p.get("id") and isinstance(p.get("keys"), dict) for p in pages):
             raise ValueError("At least one page is needed")
+        settings = dict(settings, idle=clean_idle(settings.get("idle")))
         with self.lock:
             self.cfg["settings"] = settings
             self.cfg["pages"] = pages
@@ -139,10 +161,12 @@ class Store:
                         t = a.get("target") or ""
                         shown.update(phrase=a.get("phrase", ""), lang=a.get("lang", ""),
                                      finish=a.get("finish", "none"),
-                                     where="search" if a.get("search") else
+                                     where="say" if a.get("say") else "search" if a.get("search") else
                                      "note" if t == "note" else "app" if t else "here")
                     if a["type"] == "nowplaying":
                         shown["player"] = a.get("player") or ""
+                    if a["type"] in ("open", "url"):  # the touchpad opens on the phone after it
+                        shown["touch"] = a.get("touch") is not False
                     if a["type"] == "power":  # which one, so the phone can ask the right question
                         shown["target"] = a.get("target") if a.get("target") in POWER else ""
                     if a["type"] == "browser":
@@ -152,7 +176,8 @@ class Store:
                                   "color": k["color"], "action": shown}
                 pages.append({"id": p["id"], "name": p["name"], "keys": keys})
             return {"rev": c["rev"], "cols": c["settings"]["cols"],
-                    "rows": c["settings"]["rows"], "pages": pages}
+                    "rows": c["settings"]["rows"], "pages": pages,
+                    "idle": clean_idle(c["settings"].get("idle"))}
 
     def action(self, page, slot):
         k = self.key(page, slot)
@@ -1984,6 +2009,7 @@ else:
 SCREEN_KEYS = {"esc": "Esc", "enter": "Enter", "tab": "Tab", "alttab": "Alt+Tab", "space": "Space",
                "win": "Win"}
 
+TOUCH_KEYS = {"tab": "Tab", "backspace": "Backspace", "delete": "Delete", "f11": "F11"}
 REMOTE_KEYS = {"back": "Alt+Left", "forward": "Alt+Right", "reload": "F5", "newtab": "Ctrl+T",
                "closetab": "Ctrl+W", "reopen": "Ctrl+Shift+T", "up": "Up", "down": "Down",
                "left": "Left", "right": "Right", "pgup": "PageUp", "pgdn": "PageDown",
@@ -2035,6 +2061,38 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       $v = ''; $o = $null
       if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$o)) { $v = $o.Current.Value }
       $r = @{ url = "$v"; n = @(Get-Tabs $q.hwnd).Count }
+    } elseif ($q.op -eq 'compose') {
+      # A page's message box, by the start of its name (e.g. "Message", "Write your prompt"); it gets the keyboard.
+      $isEdit = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Edit)
+      $found = $null
+      foreach ($e in $AE::FromHandle([IntPtr][long]$q.hwnd).FindAll($Desc, $isEdit)) {
+        $n = "$($e.Current.Name)"
+        foreach ($p in $q.names) { if ($n.StartsWith([string]$p, [StringComparison]::OrdinalIgnoreCase)) { $found = $e; break } }
+        if ($found) { break }
+      }
+      if ($found) { $found.SetFocus(); $r = @{ ok = $true; name = $found.Current.Name } } else { $r = @{ ok = $false } }
+    } elseif ($q.op -eq 'openchat') {
+      # Opens one person's chat from a chat list: the row whose "More options for <name>" button names them exactly.
+      $w = $AE::FromHandle([IntPtr][long]$q.hwnd); $walk = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+      $b = $null
+      foreach ($pre in $q.pre) { $b = $w.FindFirst($Desc, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, ([string]$pre + [string]$q.who)))); if ($b) { break } }
+      $link = $null
+      if ($b) {
+        $row = $walk.GetParent($b); $up = 0
+        while ($row -and $up -lt 8 -and -not $row.FindFirst($Desc, (New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Hyperlink)))) { $row = $walk.GetParent($row); $up++ }
+        if ($row) { $link = $row.FindFirst($Desc, (New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Hyperlink))) }
+      }
+      if ($link) { $link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $r = @{ ok = $true } } else { $r = @{ ok = $false } }
+    } elseif ($q.op -eq 'header') {
+      # Is the open chat this person's? Their exact name shows outside the chat list (the chat's header).
+      $w = $AE::FromHandle([IntPtr][long]$q.hwnd); $walk = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+      $ok = $false
+      foreach ($e in $w.FindAll($Desc, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, [string]$q.who)))) {
+        $x = $walk.GetParent($e); $inList = $false; $up = 0
+        while ($x -and $up -lt 25) { $t = $x.Current.ControlType; if ($t -eq [System.Windows.Automation.ControlType]::DataItem -or $t -eq [System.Windows.Automation.ControlType]::ListItem -or $t -eq [System.Windows.Automation.ControlType]::List -or $t -eq [System.Windows.Automation.ControlType]::Tree) { $inList = $true; break }; $x = $walk.GetParent($x); $up++ }
+        if (-not $inList) { $ok = $true; break }
+      }
+      $r = @{ ok = $ok }
     } else { throw 'Unknown request' }
   } catch { $strips = @{}; $r = @{ error = "$($_.Exception.Message)" } }
   [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress -Depth 6))
@@ -2335,6 +2393,230 @@ def open_on_phone(app, url, pkg):
     _, out = usb.run("-s", s, "shell", "am start -n %s 2>&1" % comp)
     if "Error" in out:
         raise ValueError("The phone did not open the app.")
+
+
+# ------------------------------------------- touchpad for what a button opened
+
+def touch_window(app, a):
+    """The window a button opened: its program's window (one in front if any), or for a website
+    the browser's. None when PhoneDeck can't tell (a folder, a file): then the keys go to the
+    window in front, like an ordinary keyboard."""
+    fg = foreground()
+    if a["type"] == "url":
+        wins = [w for b in BROWSERS for w in app.remote.windows(b)]
+    else:
+        spec = app.programs.spec(a.get("target") or "")
+        wins = [h for h, _, _ in app.programs.windows_of(spec)] if spec else []
+    if not wins:
+        return None, False
+    return (fg if fg in wins else wins[0]), True
+
+
+def touch(app, k, op, req):
+    a = k["action"]
+    if op in ("move", "click", "double", "right", "down", "up", "wheel"):
+        app.remote.mouse(op, req.get("dx") or 0, req.get("dy") or 0)
+        return {"ok": True}
+    h, known = touch_window(app, a)
+    if op == "info":
+        title = re.sub(r" [-\u2013\u2014] (Google Chrome|Microsoft\u200b? Edge|Brave)$", "", window_title(h) if h else "")
+        return {"title": title[:80], "found": known, "front": bool(h) and foreground() == h}
+    if op not in ("key", "type", "front"):
+        raise ValueError("Unknown request")
+    if h and foreground() != h:  # keys and typing only go to what the button opened
+        bring_front(h)
+        time.sleep(0.15)
+        if foreground() != h:
+            raise ValueError("Could not bring %s to the front. Click it with the touchpad first." % (k["label"] or "it"))
+    if op == "front":
+        if not h:
+            raise ValueError("%s has no window open right now." % (k["label"] or "It"))
+        return {"ok": True}
+    if op == "type":
+        text = str(req.get("text") or "")[:1000]
+        if text:
+            type_text(text, newline=(0x10, 0x0D))
+        return {"ok": True}
+    combo = TOUCH_KEYS.get(str(req.get("key"))) or REMOTE_KEYS.get(str(req.get("key")))
+    if not combo:
+        raise ValueError("Unknown key")
+    press_codes(parse_combo(combo))
+    return {"ok": True}
+
+
+# ------------------------------------------- "Say it": what was said goes where the phone picks
+
+SAY_SEARCH = {"google": "https://www.google.com/search?q=%s", "youtube": "https://www.youtube.com/results?search_query=%s",
+              "spotify": "https://open.spotify.com/search/%s", "images": "https://www.google.com/search?tbm=isch&q=%s",
+              "wikipedia": "https://en.wikipedia.org/w/index.php?search=%s"}
+# Chat programs already open on the PC (website or desktop app), by a word in their window title,
+# and the start of the name of their message box.
+SAY_CHATS = {"discord": ("Discord", "discord"), "messenger": ("Messenger", "messenger"),
+             "instagram": ("Instagram", "instagram")}
+MESSAGE_BOX = ["Message", "\u039c\u03ae\u03bd\u03c5\u03bc\u03b1", "Aa", "Type a message", "Write a message", "Send a message"]
+CLAUDE_BOX = ["Write your prompt", "Reply to Claude", "How can I help", "\u0393\u03c1\u03ac\u03c8\u03c4\u03b5"]
+SAY_TO = set(SAY_SEARCH) | set(SAY_CHATS) | {"type", "send", "claude", "note"}
+
+
+def _browser_exe(h):
+    exe = (process_path(window_pid(h)) or "").lower()
+    return any(exe.endswith("\\" + e) for e, _ in BROWSERS.values())
+
+
+def _wait_front(test, seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        h = foreground()
+        if h and test(h):
+            return h
+        time.sleep(0.2)
+    return None
+
+
+def _compose(app, h, names, seconds):
+    """Put the keyboard in a page's message box; True only if it is there and its window is in front."""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            if app.remote._ask({"op": "compose", "hwnd": h, "names": names}).get("ok"):
+                time.sleep(0.25)
+                return foreground() == h
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.5)
+    return False
+
+
+def _type_send(text, enter=True):
+    type_text(text, newline=(0x10, 0x0D))  # Shift+Enter: a new line, not "send", in chat boxes
+    if enter:
+        time.sleep(0.25)
+        press_codes([0x0D])
+
+
+def say_to(app, to, text):
+    """Sends what was said where the phone picked. Returns the message the phone shows."""
+    text = " ".join(str(text).replace("\r", "").split(" ")).strip()[:4000]
+    if not text:
+        raise ValueError("Nothing was said.")
+    if to not in SAY_TO:
+        raise ValueError("PhoneDeck can't send it there.")
+    short = text if len(text) <= 60 else text[:57] + "..."
+    if to in SAY_SEARCH:
+        open_target(SAY_SEARCH[to].replace("%s", urllib.parse.quote_plus(" ".join(text.split()))))
+        return "Searching %s for \u201c%s\u201d" % ({"youtube": "YouTube", "images": "Google Images"}.get(to, to.capitalize()), short)
+    if to == "note":
+        folder = documents_dir() / "PhoneDeck notes"
+        folder.mkdir(parents=True, exist_ok=True)
+        f = folder / time.strftime("Note %Y-%m-%d %H.%M.%S.txt")
+        f.write_text(text + "\n", encoding="utf-8")
+        return "Saved as %s in %s" % (f.name, folder.name)
+    if to in ("type", "send"):
+        h = foreground()
+        if not h or window_pid(h) == os.getpid() or \
+                os.path.basename((process_path(window_pid(h)) or "").lower()) in PROTECTED:
+            raise ValueError("Click into the window you want on the PC first.")
+        _type_send(text, enter=to == "send")
+        return ("Sent in " if to == "send" else "Typed in ") + (window_title(h)[:50] or "the window in front")
+    if to == "claude":
+        open_target("https://claude.ai/new")
+        h = _wait_front(lambda h: _browser_exe(h) and "claude" in window_title(h).lower(), 12)
+        if not h or not _compose(app, h, CLAUDE_BOX, 10):
+            raise ValueError("Claude did not open in the browser. Is claude.ai signed in?")
+        _type_send(text)
+        return "Asked Claude: \u201c%s\u201d" % short
+    name, word = SAY_CHATS[to]
+    before = foreground()
+    h = next((w for w, _, t in app_windows() if word in t.lower()), None)
+    if not h:
+        raise ValueError("Open %s on the PC first, in the chat you want." % name)
+    bring_front(h)
+    time.sleep(0.4)
+    if foreground() != h or not _compose(app, h, MESSAGE_BOX, 4):
+        if before and before != h:
+            bring_front(before)
+        raise ValueError("Couldn't find %s's message box. Open the chat you want in %s on the PC "
+                         "(as the tab in front)." % (name, name))
+    _type_send(text)
+    time.sleep(0.3)
+    if before and before != h and _IsWindow(before):
+        bring_front(before)
+    return "Sent in %s: \u201c%s\u201d" % (name, short)
+
+
+def reply_on_pc(app, m, text):
+    """Answers a Messenger/Facebook or Instagram message through the website on the PC: opens the
+    chat list in a new tab, opens the chat of the person who wrote (found by their exact name), and
+    types the answer only if that chat's header shows their name and its message box is there.
+    Then the tab closes and the window that was in front (a game) comes back."""
+    text = str(text).strip()[:4000]
+    who = (m.get("from") or "").strip()
+    if not text:
+        raise ValueError("Nothing was said.")
+    if not who or len(who) > 80:
+        raise ValueError("PhoneDeck doesn't know who wrote this, so it won't guess.")
+    insta = m["app"] == "Instagram"
+    url = "https://www.instagram.com/direct/inbox/" if insta else "https://www.messenger.com/"
+    site = "instagram.com" if insta else "messenger.com"
+    before = foreground()
+    counts = {}
+    try:
+        hw = [w for b in BROWSERS for w in app.remote.windows(b)]
+        if hw:
+            counts = {w["id"]: len(w["tabs"] or []) for w in app.remote._ask({"op": "tabs", "hwnds": hw})["wins"]}
+    except (OSError, ValueError) as e:
+        log("Could not count the tabs:", e)
+    open_target(url)
+    h = _wait_front(lambda h: _browser_exe(h), 10)
+    sent, why = False, "the chat list did not open"
+    try:
+        if h:
+            end = time.time() + 12
+            opened = False
+            while time.time() < end and not opened:  # the list fills in as the page loads
+                time.sleep(0.6)
+                try:
+                    opened = app.remote._ask({"op": "openchat", "hwnd": h, "who": who,
+                                              "pre": ["More options for ", "Conversation with ", ""]}).get("ok")
+                except (OSError, ValueError):
+                    pass
+            why = "no chat with %s was found" % who
+            if opened:
+                ok, end = False, time.time() + 8
+                while time.time() < end and not ok:
+                    time.sleep(0.6)
+                    try:
+                        ok = app.remote._ask({"op": "header", "hwnd": h, "who": who}).get("ok")
+                    except (OSError, ValueError):
+                        pass
+                why = "the chat that opened isn't %s's" % who
+                if ok and _compose(app, h, MESSAGE_BOX, 6):
+                    u = ""
+                    try:
+                        u = app.remote._ask({"op": "url", "hwnd": h}).get("url") or ""
+                    except (OSError, ValueError):
+                        pass
+                    if site in u.lower():
+                        _type_send(text)
+                        sent = True
+                        time.sleep(1.2)  # let the website send it before the tab closes
+                elif ok:
+                    why = "the message box wasn't found"
+    finally:
+        if h and foreground() == h:
+            n = 0
+            try:
+                n = len(app.remote._ask({"op": "tabs", "hwnds": [h]})["wins"][0]["tabs"] or [])
+            except (OSError, ValueError, IndexError, KeyError):
+                pass
+            if n and n > counts.get(h, 0):
+                press_codes(parse_combo("Ctrl + W"))  # only the tab PhoneDeck opened
+        if before and before != h and _IsWindow(before):
+            time.sleep(0.15)
+            bring_front(before)
+    if not sent:
+        raise ValueError("Not sent: %s on the PC (%s). Open it on the phone instead." % (why, site))
+    return "Sent to %s" % who
 
 
 # ------------------------------------------- message bubbles (Facebook and Instagram only)
@@ -3311,6 +3593,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not k or k["action"]["type"] != "voice":
                     raise ValueError("That button no longer does voice typing")
                 return self.reply(200, app.voice.start(dict(k["action"]), k["label"]))
+            if path == "/api/say":  # a "Say it" button: the words, and where the phone picked
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] != "voice" or not k["action"].get("say"):
+                    raise ValueError("That button is no longer a Say it button")
+                to = str(req.get("to") or "")
+                if to.startswith("reply:"):
+                    m = app.messages.get(to[6:])
+                    if not m:
+                        raise ValueError("That message is gone.")
+                    msg = reply_on_pc(app, m, req.get("text") or "")
+                    app.messages.dismiss(m["id"])
+                    return self.reply(200, {"message": msg})
+                return self.reply(200, {"message": say_to(app, to, req.get("text") or "")})
             if path == "/api/voice/type":
                 app.voice.type(req["id"], req["text"])
                 return self.reply(200, {"ok": True})
@@ -3379,6 +3674,13 @@ class Handler(BaseHTTPRequestHandler):
                 op = req.get("op")
                 if op == "dismiss":
                     app.messages.dismiss(req.get("id"))
+                elif op == "reply":  # voice reply, typed into the chat on the PC
+                    m = app.messages.get(req.get("id"))
+                    if not m:
+                        raise ValueError("That message is gone.")
+                    msg = reply_on_pc(app, m, req.get("text") or "")
+                    app.messages.dismiss(m["id"])
+                    return self.reply(200, {"items": app.messages.list(), "rev": app.messages.rev, "message": msg})
                 elif op == "open":
                     m = app.messages.get(req.get("id"))
                     if not m:
@@ -3408,6 +3710,29 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("Unknown mixer action")
                 return self.reply(200, {"ok": True})
+            if path == "/api/idle":  # what the idle screen shows: the song, and how warm the PC is
+                idle = clean_idle(app.store.cfg["settings"].get("idle"))
+                if not idle["after"]:
+                    raise ValueError("The idle screen is turned off in the editor")
+                out = {}
+                if idle["song"]:
+                    try:
+                        out["song"] = app.media.now(req.get("have"))
+                    except (OSError, ValueError):
+                        out["song"] = {"none": True}
+                if idle["temp"]:
+                    try:
+                        st = app.status.get()
+                        g = st.get("gpu") or {}
+                        out["pc"] = {"cpu": st["cpu"]["pct"], "gpu": g.get("pct"), "temp": g.get("temp")}
+                    except (OSError, KeyError):
+                        out["pc"] = None
+                return self.reply(200, out)
+            if path == "/api/touch":  # the touchpad for what an open or website button opened
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] not in ("open", "url"):
+                    raise ValueError("That button no longer opens anything")
+                return self.reply(200, touch(app, k, str(req.get("op") or ""), req))
             if path == "/api/remote":  # only works while a browser remote button exists
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "browser":

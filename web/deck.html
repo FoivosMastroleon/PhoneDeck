@@ -138,6 +138,51 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 .pkeys { flex: 1; display: flex; gap: 10px; } .pkeys button { flex: 1; font-size: 22px; }
 @media (orientation: portrait) { .player { flex-direction: column; } .part { height: 40vh; max-width: none; align-self: center; } }
 
+/* Idle screen: a desk clock with the song and how warm the PC is, over your own picture */
+.idle { position: fixed; inset: 0; z-index: 6; overflow: hidden; color: var(--text); background: var(--bg); animation: fade 1.2s; cursor: none; }
+.zbg { position: absolute; inset: 0; background: radial-gradient(60% 80% at 15% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+  radial-gradient(50% 70% at 85% 85%, color-mix(in srgb, #ff8fb4 26%, transparent), transparent 70%), var(--bg); }
+.idle.pic { color: #fff; background: #000; }
+.idle.pic .zbg { background: var(--img) center / cover no-repeat; animation: zken 60s ease-in-out infinite alternate; }
+.idle.pic .zbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0, calc(var(--dim) + .25)), rgba(0,0,0, var(--dim)) 55%); }
+@keyframes zken { from { transform: scale(1.02); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+.zin { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 28px;
+  padding: 28px calc(40px + env(safe-area-inset-right)) 46px calc(40px + env(safe-area-inset-left)); transform: translate(var(--dx, 0), var(--dy, 0)); transition: transform 3s var(--ease); }
+.zclock { display: flex; flex-direction: column; min-width: 0; }
+.zclock b { font: 700 min(36vh, 19vw)/.86 var(--cond); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.zclock b small { margin-left: .18em; font-size: .26em; font-weight: 600; letter-spacing: 0; opacity: .8; }
+.zclock span { margin: 10px 0 0 6px; font: 600 min(6.5vh, 26px)/1.2 var(--sans); opacity: .78; text-transform: capitalize; }
+.idle.pic .zclock { text-shadow: 0 4px 30px rgba(0,0,0,.35); }
+.zside { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; min-width: 0; max-width: 52vw; }
+.zsong, .zpc span { background: var(--bg); box-shadow: var(--raise-sm); }
+.idle.pic .zsong, .idle.pic .zpc span { background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+.zsong { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 16px 8px 8px; border-radius: 22px; animation: sayin .5s var(--spring); }
+.zart { flex: none; width: 58px; height: 58px; border-radius: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.zart img { width: 100%; height: 100%; object-fit: cover; } .zart svg { width: 26px; height: 26px; }
+.zwords { display: flex; flex-direction: column; min-width: 0; }
+.zwords b, .zwords span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zwords b { font: 700 17px/1.25 var(--sans); } .zwords span { font: 500 14px/1.3 var(--sans); opacity: .75; }
+.zbars { flex: none; display: flex; align-items: flex-end; gap: 3px; height: 18px; margin-left: 4px; }
+.zbars s { width: 4px; height: 30%; border-radius: 2px; background: currentColor; opacity: .8; }
+.zbars.on s { animation: zbar 1s ease-in-out infinite alternate; } .zbars.on s:nth-child(2) { animation-delay: -.35s; } .zbars.on s:nth-child(3) { animation-delay: -.7s; }
+@keyframes zbar { from { height: 25%; } to { height: 100%; } }
+.zpc { display: flex; gap: 10px; justify-content: flex-end; }
+.zpc span { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; white-space: nowrap; border-radius: 16px; font: 700 16px var(--cond); font-variant-numeric: tabular-nums; }
+.zpc span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); }
+.zpc em { font-style: normal; font-weight: 500; opacity: .72; }
+.zhint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font: 500 13px var(--sans); opacity: 0; animation: zhint 6s ease 1s; }
+@keyframes zhint { 0%, 100% { opacity: 0; } 15%, 70% { opacity: .65; } }
+/* The touchpad for what a button opened: the remote screen, with typing and keys instead of tabs */
+.remote.touch .bonly, .remote:not(.touch) .tonly { display: none !important; }
+.tinfo { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px; border-radius: 18px; box-shadow: var(--sink-sm); color: var(--quiet); font: 500 15px/1.3 var(--sans); }
+.tinfo b { color: var(--text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tinfo::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.tinfo.ok::before { background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 22%, transparent); }
+.ttype { display: flex; gap: 10px; }
+.ttype input { flex: 1; min-width: 0; height: 50px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--bg); color: var(--text); box-shadow: var(--sink-sm); font: 500 17px var(--sans); outline: 0; }
+.ttype input:focus { box-shadow: var(--sink-sm), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.remote .ttype button { flex: none; padding: 0 18px; background: var(--accent); color: var(--on-accent); }
+.tkeys { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(36px, 1fr); gap: 10px; padding: 4px 6px 6px 4px; margin: -4px -6px -6px -4px; overflow: auto; }
 /* Questions ("Save changes?", "Shut down the PC?") */
 .ask { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .25s; }
 .askbox { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 30px; background: var(--bg); box-shadow: var(--raise), 0 30px 60px -20px rgba(0,0,0,.35); animation: boxin .45s var(--spring); }
@@ -234,6 +279,19 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 .scrshow { position: absolute; top: 10px; right: calc(10px + env(safe-area-inset-right)); width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--bg); color: var(--text); box-shadow: 0 6px 16px rgba(0,0,0,.35); font: 700 20px var(--cond); }
 .scrmsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #c8ced8; font: 500 17px/1.4 var(--sans); text-align: center; max-width: 80%; }
 
+/* Say it: where the words go, picked after you finish */
+.voice.picking .vtext { flex: 0 1 auto; max-height: 30%; font-size: 18px; }
+.voice.picking .vbtns { display: none; }
+.vpick { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 64px; gap: 14px; padding: 8px 10px 10px 8px; margin: -6px -10px -8px -8px; align-content: start; }
+.vpick button { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 0; border-radius: 20px; background: var(--bg); color: var(--text); font: 700 17px/1.15 var(--cond); text-align: left; box-shadow: var(--raise-sm);
+  animation: keyin .45s var(--spring) both; animation-delay: calc(var(--i) * 25ms); transition: transform .3s var(--spring), box-shadow .2s; -webkit-tap-highlight-color: transparent; }
+.vpick button:active { box-shadow: var(--sink); transform: scale(.95); transition-duration: .08s; }
+.vpick button i { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 13px; background: var(--c); color: #fff; font: 800 14px var(--sans); font-style: normal;
+  box-shadow: inset 2px 2px 5px rgba(255,255,255,.4), inset -2px -2px 5px rgba(0,0,0,.15); }
+.vpick button i svg { width: 22px; height: 22px; }
+.vpick button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.vpick .reply { grid-column: span 2; } .vpick .reply i { background: var(--ring); }
+.vpick .vback { color: var(--quiet); }
 /* Volume mixer */
 .mixer { display: flex; flex-direction: column; gap: 12px; padding: 14px calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 .mxhead { display: flex; align-items: center; gap: 10px; font: 700 23px/1.2 var(--cond); } .mxhead b { flex: 1; }
@@ -277,6 +335,7 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 .mbub { display: inline-block; max-width: 100%; padding: 11px 16px; border-radius: 22px 22px 22px 6px; background: var(--bg); box-shadow: var(--raise-sm); color: var(--text); font: 400 16px/1.35 var(--sans); white-space: pre-line; overflow-wrap: anywhere; }
 .mact { display: flex; gap: 10px; margin: 10px 0 0 4px; } .mact button { min-height: 38px; padding: 0 14px; border-radius: 19px; border: 0; background: var(--ring); color: #fff; font: 700 14px var(--sans); box-shadow: 3px 4px 10px rgba(0,0,0,.2); }
 .mact .mx { color: var(--text); padding: 0 12px; }
+.mact .mrep { display: flex; align-items: center; gap: 6px; } .mact .mrep svg { width: 18px; height: 18px; }
 .ring-Messenger { --ring: linear-gradient(135deg, #00b2ff, #006aff 45%, #a033ff); } .ring-Instagram { --ring: linear-gradient(45deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); } .ring-Facebook { --ring: #1877f2; }
 @keyframes mpop { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes mslide { from { transform: translateX(30px) scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -294,13 +353,17 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
   <div class="vtext" id="vtext"><span id="vsaid"></span><span class="int" id="vint"></span></div>
   <div class="vhint" id="vhint" role="status"></div>
   <div class="vbtns"><button id="vcancel">Cancel</button><button class="go" id="vok">Done</button></div>
+  <div class="vpick" id="vpick" hidden></div>
 </div>
 <div class="remote" id="remote" hidden>
   <section class="rside">
     <div class="rhead"><b id="rname">Chrome</b><button id="rdone">Close</button></div>
-    <div class="rwins" id="rwins"></div>
-    <div class="rlist" id="rlist"></div>
-    <div class="rrow"><button data-key="newtab">+ New tab</button><button data-key="reopen">Reopen tab</button></div>
+    <div class="rwins bonly" id="rwins"></div>
+    <div class="rlist bonly" id="rlist"></div>
+    <div class="rrow bonly"><button data-key="newtab">+ New tab</button><button data-key="reopen">Reopen tab</button></div>
+    <div class="tinfo tonly" id="tinfo"></div>
+    <form class="ttype tonly" id="ttype"><input id="ttext" placeholder="Type here, then Send" autocomplete="off" enterkeyhint="send" spellcheck="false"><button id="tsend">Send</button></form>
+    <div class="tkeys tonly"><button data-key="esc">Esc</button><button data-key="tab">Tab</button><button data-key="backspace">⌫</button><button data-key="delete">Del</button><button data-key="pgup">Pg ↑</button><button data-key="pgdn">Pg ↓</button><button data-key="home">Home</button><button data-key="end">End</button><button data-key="f11">F11</button></div>
   </section>
   <section class="rmain">
     <div class="rpad" id="rpad"><p>Drag to move the pointer. Tap to click, two-finger tap to right-click. Drag the striped edge, or two fingers, to scroll.</p><div class="rscroll" id="rscroll"></div></div>
@@ -357,6 +420,17 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
   <button class="scrshow" id="scrshow" hidden aria-label="Show the bar">☰</button>
 </div>
 <div class="say" id="say" role="status" hidden></div>
+<div class="idle" id="idle" hidden>
+  <div class="zbg" id="zbg"></div>
+  <div class="zin" id="zin">
+    <div class="zclock"><b id="ztime"></b><span id="zdate"></span></div>
+    <div class="zside">
+      <div class="zsong" id="zsong" hidden><div class="zart" id="zart"></div><div class="zwords"><b id="ztitle"></b><span id="zartist"></span></div><i class="zbars" id="zbars"><s></s><s></s><s></s></i></div>
+      <div class="zpc" id="zpc" hidden></div>
+    </div>
+  </div>
+  <p class="zhint">Touch to get your buttons back</p>
+</div>
 <div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
 <script src="/shared.js"></script>
 <script>
@@ -449,8 +523,10 @@ async function press(el) {
   if (a.type === 'status') return openStatus(el);
   if (a.type === 'speedtest') return openSpeed(el);
   if (a.type === 'screen') return openScreen(el);
-  try { const r = await api('/api/press', { page, slot: el.dataset.slot }); if (r.message) say(r.message, true); }
-  catch (e) { oops(el, e); }
+  try {
+    const r = await api('/api/press', { page, slot: el.dataset.slot }); if (r.message) say(r.message, true);
+    if ((a.type === 'open' || a.type === 'url') && a.touch) startTouch(el);
+  } catch (e) { oops(el, e); }
 }
 
 /* ---------- the X on a program's button: tap = like the window's X, hold = end the task ---------- */
@@ -827,18 +903,32 @@ let V = null;
 function vstate(text, on) { $('vstate').textContent = text; $('vdot').classList.toggle('on', !!on); }
 function vhint(text, warn) { $('vhint').textContent = text || ''; $('vhint').classList.toggle('warn', !!warn); }
 function idleHint() {
+  if (V.local) return vhint('Say ' + finishWords().map(p => '"' + p + '"').join(' or ') + ', or tap Done, when you finish.' + (V.reply ? '' : ' Start with "YouTube", "Google", "Claude"... to send it straight there.'));
   const end = V.a.where === 'search' ? 'search' : V.a.finish === 'saveclose' ? 'save and close the note' : V.a.finish === 'save' ? 'save the note' : V.a.finish === 'enter' ? 'send it' : 'stop';
   vhint('Say ' + finishWords().map(p => '"' + p + '"').join(' or ') + ', or tap Done to ' + end + '.');
 }
 // Several finish words can be given, separated by commas (e.g. "done, τέλος").
 const finishWords = () => (V.a.phrase || 'stop typing').split(',').map(p => p.trim()).filter(Boolean);
 
+// "Say it" buttons and message replies: the words stay on the phone until you finish,
+// then go where you pick (or where the first word says: "YouTube ...", "Claude ...").
+function startLocal(a, reply, where, slot) {
+  if (V) return;
+  if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
+  if (!navigator.onLine) return say('The phone is offline. Speech-to-text needs internet on the phone: turn on Wi-Fi or mobile data, then try again.');
+  V = { a, id: 'local', local: true, reply, slot, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
+  $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = where;
+  $('voice').classList.remove('picking'); $('vpick').hidden = true;
+  $('voice').hidden = false; vstate('Starting'); idleHint(); listen();
+}
 async function startVoice(el) {
   if (V) return;
+  if (el._k.action.where === 'say') return startLocal(el._k.action, null, 'Say it', el.dataset.slot);
   if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
   if (!navigator.onLine) return say('The phone is offline. Voice typing needs internet on the phone: turn on Wi-Fi or mobile data, then try again.');
   V = { a: el._k.action, id: null, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
   $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = '';
+  $('voice').classList.remove('picking'); $('vpick').hidden = true;
   $('voice').hidden = false; vstate(V.a.where === 'note' ? 'Opening Notepad' : V.a.where === 'app' ? 'Opening the program' : 'Starting'); vhint('');
   try {
     const r = await api('/api/voice/start', { page, slot: el.dataset.slot });
@@ -896,7 +986,7 @@ function heard(raw) {
     if (prev && !/\s$/.test(prev) && !/^[\s.,!?]/.test(text)) text = ' ' + text;
     V.tail = (prev + text).slice(-4);
     $('vsaid').textContent += text;
-    V.queue.push(text); pump();
+    if (!V.local) { V.queue.push(text); pump(); }
   }
   if (done) finish(false);
 }
@@ -929,6 +1019,7 @@ async function finish(cancel) {
   }
   me.ending = true; me.on = false;
   try { me.rec && me.rec.abort(); } catch (e) {}
+  if (me.local) { if (cancel) { closeVoice(); return say('Nothing was sent.', true); } return sayDone(me); }
   if (cancel) { closeVoice(); api('/api/voice/finish', { id: me.id, cancel: true }).catch(() => {}); return say('Voice typing stopped.', true); }
   vstate('Finishing');
   while (V === me && (me.queue.length || me.sending)) await sleep(150);
@@ -941,15 +1032,59 @@ async function finish(cancel) {
     }
   }
 }
-function closeVoice() { if (V) { V.on = false; try { V.rec && V.rec.abort(); } catch (e) {} } V = null; $('voice').hidden = true; }
+// Where "Say it" can send the words. The first word can pick it: "YouTube lofi music".
+const SAYTO = [
+  ['send', 'Send here', 'text', '#8b7cf8', 'Types it in the window in front on the PC and presses Enter'],
+  ['type', 'Type here', 'keyboard', '#a3adc2', 'Types it in the window in front, without Enter'],
+  ['google', 'Google', 'globe', '#86b2ff'], ['youtube', 'YouTube', 'play', '#ff6b6b'], ['spotify', 'Spotify', 'music', '#4fc98e'],
+  ['claude', 'Ask Claude', 'star', '#e8875b'], ['discord', 'Discord', 'app', '#7c6bff'], ['messenger', 'Messenger', 'app', '#2f8cff'],
+  ['instagram', 'Instagram', 'shot', '#e0457b'], ['images', 'Images', 'camera', '#62d2c6'], ['note', 'Save a note', 'file', '#ffbe6b']];
+const SAYWORDS = { youtube: 'youtube', γιουτιουμπ: 'youtube', γιουτουμπ: 'youtube', google: 'google', γκουγκλ: 'google', spotify: 'spotify', σποτιφαι: 'spotify',
+  claude: 'claude', κλοντ: 'claude', κλωντ: 'claude', discord: 'discord', ντισκορντ: 'discord', messenger: 'messenger', μεσεντζερ: 'messenger',
+  instagram: 'instagram', ινσταγκραμ: 'instagram', ινσταγραμ: 'instagram', note: 'note', σημειωση: 'note', images: 'images', εικονες: 'images' };
+function sayDone(me) {
+  const text = $('vsaid').textContent.replace(/\s+$/, '').trim();
+  if (!text) { closeVoice(); return say('Nothing was said, so nothing was sent.', true); }
+  if (me.reply) return sayGo(me, 'reply:' + me.reply.id, text);
+  const first = plain(text.split(/\s+/)[0] || ''), to = SAYWORDS[first];
+  if (to) { const rest = text.split(/\s+/).slice(1).join(' ').trim(); if (rest) return sayGo(me, to, rest.replace(/^\p{Ll}/u, c => c.toUpperCase())); }
+  vstate('Where should it go?'); vhint('');
+  const replies = MS.items.slice(-2).reverse().map(m => ['reply:' + m.id, 'Reply to ' + m.from, m.app]);
+  $('vpick').innerHTML = replies.map((r, i) => '<button class="reply ring-' + esc(r[2]) + '" data-to="' + esc(r[0]) + '" style="--i:' + i + '"><i>' + esc(APPLETTER[r[2]] || '') + '</i><span>' + esc(r[1]) + '</span></button>').join('') +
+    SAYTO.map((d, i) => '<button data-to="' + d[0] + '" style="--c:' + d[3] + ';--i:' + (i + replies.length) + '"' + (d[4] ? ' title="' + esc(d[4]) + '"' : '') + '><i>' + glyph(d[2]) + '</i><span>' + d[1] + '</span></button>').join('') +
+    '<button class="vback" data-to="" style="--c:var(--track);--i:' + (SAYTO.length + replies.length) + '"><i>' + glyph('undo') + '</i><span>Cancel</span></button>';
+  $('voice').classList.add('picking'); $('vpick').hidden = false;
+}
+$('vpick').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !V || !V.local) return;
+  if (!b.dataset.to) { closeVoice(); return say('Nothing was sent.', true); }
+  sayGo(V, b.dataset.to, $('vsaid').textContent.trim());
+};
+async function sayGo(me, to, text) {
+  $('vpick').hidden = true; vstate(to.startsWith('reply:') ? 'Sending the reply on the PC' : 'Sending'); vhint(to.startsWith('reply:') ? 'This takes a few seconds: the chat opens on the PC, then your game comes back.' : '');
+  try {
+    const r = me.reply ? await api('/api/messages', { op: 'reply', id: me.reply.id, text })
+      : await api('/api/say', { page, slot: me.slot, to, text });
+    if (V === me) closeVoice();
+    if (r.items) { MS.items = r.items; MS.rev = r.rev; mDraw(); } else if (to.startsWith('reply:')) msgFetch();
+    say(r.message || 'Sent.', true);
+  } catch (e) {
+    if (V !== me) return;
+    closeVoice(); oops(null, e);
+    if (to.startsWith('reply:')) setTimeout(() => { $('mlist').hidden = false; mDraw(); }, 300);
+  }
+}
+function closeVoice() { if (V) { V.on = false; try { V.rec && V.rec.abort(); } catch (e) {} } V = null; $('voice').hidden = true; closeVoiceLook(); }
 $('vok').onclick = () => { if (V && V.id) finish(false); else closeVoice(); };
+function closeVoiceLook() { $('voice').classList.remove('picking'); $('vpick').hidden = true; }
 $('vcancel').onclick = () => { if (V && V.id) finish(true); else closeVoice(); };
 /* ---------- browser remote: the tabs on the left, a touchpad on the right ---------- */
 const BNAME = { chrome: 'Chrome', msedge: 'Edge', brave: 'Brave' };
 const SENS = 1.6, WHEEL = 3;  // pointer speed, scroll speed
 let R = null;
 function startRemote(el) {
-  R = { page, slot: el.dataset.slot, name: BNAME[el._k.action.target] || 'Chrome', win: null, wins: [], shown: '', timer: null,
+  $('remote').classList.remove('touch');
+  R = { ep: '/api/remote', page, slot: el.dataset.slot, name: BNAME[el._k.action.target] || 'Chrome', win: null, wins: [], shown: '', timer: null,
     q: [], busy: false, ax: 0, ay: 0, down: false, lastOn: null };
   $('rname').textContent = el._k.label || R.name;
   $('rwins').innerHTML = ''; $('rlist').innerHTML = '<p class="rnote">Reading the tabs...</p>';
@@ -957,12 +1092,33 @@ function startRemote(el) {
 }
 function closeRemote() {
   if (!R) return;
-  if (R.down) api('/api/remote', { page: R.page, slot: R.slot, op: 'up' }).catch(() => {});
+  if (R.down) rapi({ op: 'up' }).catch(() => {});
   clearTimeout(R.timer); R = null; $('remote').hidden = true; $('rleft').classList.remove('held');
 }
-const rapi = (body, me = R) => api('/api/remote', Object.assign({ page: me.page, slot: me.slot }, body));
+const rapi = (body, me = R) => api(me.ep, Object.assign({ page: me.page, slot: me.slot }, body));
+// After an open or website button: the touchpad (and keys, typing) for what it opened.
+function startTouch(el) {
+  if (R || !$('remote').hidden) return;
+  $('remote').classList.add('touch');
+  R = { ep: '/api/touch', touch: true, page, slot: el.dataset.slot, name: el._k.label || 'It', win: null, wins: [], shown: '', timer: null,
+    q: [], busy: false, ax: 0, ay: 0, down: false, lastOn: null, tries: 0 };
+  $('rname').textContent = el._k.label || 'Touchpad'; $('ttext').value = '';
+  $('tinfo').className = 'tinfo tonly'; $('tinfo').innerHTML = '<span>Opening on the PC...</span>';
+  $('remote').hidden = false; loadTabs();
+}
+async function touchInfo(me) {
+  try {
+    const r = await rapi({ op: 'info' }, me); if (R !== me) return;
+    me.tries++;
+    $('tinfo').className = 'tinfo tonly' + (r.title ? ' ok' : '');
+    $('tinfo').innerHTML = r.title ? '<span>Keys go to <b>' + esc(r.title) + '</b></span>'
+      : r.found ? '<span>' + esc(me.name) + ' is open. Keys go to it.</span>'
+      : me.tries < 3 ? '<span>Opening on the PC...</span>' : '<span>Keys go to the window in front on the PC.</span>';
+  } catch (e) { if (R === me) { $('tinfo').className = 'tinfo tonly'; $('tinfo').textContent = e.told ? e.message : 'The PC did not answer. Check the cable.'; } }
+}
 async function loadTabs() {
   const me = R; if (!me) return;
+  if (me.touch) { clearTimeout(me.timer); await touchInfo(me); if (R === me) me.timer = setTimeout(loadTabs, document.hidden ? 6000 : 2000); return; }
   clearTimeout(me.timer);
   try { const r = await rapi({ op: 'tabs' }, me); if (R === me) drawTabs(r.wins); }
   catch (e) { if (R === me) { me.shown = ''; $('rwins').innerHTML = ''; $('rlist').innerHTML = '<p class="rnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; } }
@@ -1005,6 +1161,10 @@ $('remote').addEventListener('click', async e => {
   if (await rdo({ op: 'key', key: b.dataset.key }, b) && /tab|reload/.test(b.dataset.key) && R) setTimeout(loadTabs, 400);
 });
 $('rdone').onclick = closeRemote;
+$('ttype').onsubmit = async e => {
+  e.preventDefault(); const t = $('ttext').value; if (!t || !R) return;
+  if (await rdo({ op: 'type', text: t }, $('tsend'))) $('ttext').value = '';
+};
 
 // The touchpad: moves are added up and sent one request at a time, so nothing piles up on a slow cable.
 function send(op) {
@@ -1289,7 +1449,7 @@ function mDraw() {
     '<div class="mrow ring-' + esc(m.app) + '" data-id="' + m.id + '"><div class="mpic"><span class="mav"></span><span class="mapp">' + esc(APPLETTER[m.app] || '') + '</span></div>' +
     '<div class="mbody"><p class="mwho"><b>' + esc(m.from) + '</b> · ' + esc(m.app) + ' · ' + ago(m.at) + '</p>' +
     (m.text ? '<div class="mbub">' + esc(m.text) + '</div>' : '') +
-    '<div class="mact"><button data-open>Open in ' + esc(m.pkg === 'com.facebook.orca' ? 'Messenger' : m.app) + '</button><button class="mx" data-x aria-label="Dismiss">✕</button></div></div></div>').join('');
+    '<div class="mact"><button class="mrep" data-reply>' + glyph('mic') + 'Reply</button><button data-open>Open in ' + esc(m.pkg === 'com.facebook.orca' ? 'Messenger' : m.app) + '</button><button class="mx" data-x aria-label="Dismiss">✕</button></div></div></div>').join('');
   $('mitems').querySelectorAll('.mrow').forEach(r => mAvatar(r.querySelector('.mav'), MS.items.find(m => m.id === +r.dataset.id)));
 }
 $('mhead').onclick = () => { $('mpeek').hidden = true; $('mlist').hidden = false; mDraw(); };
@@ -1299,8 +1459,73 @@ $('mclear').onclick = () => { $('mlist').hidden = true; msgFetch({ op: 'dismiss'
 $('mitems').addEventListener('click', e => {
   const b = e.target.closest('button'), row = e.target.closest('.mrow'); if (!b || !row) return;
   if (b.hasAttribute('data-x')) msgFetch({ op: 'dismiss', id: +row.dataset.id });
+  else if (b.hasAttribute('data-reply')) {
+    const m = MS.items.find(x => x.id === +row.dataset.id); if (!m) return;
+    const sayKey = Object.values(deck.pages).flatMap(p => Object.values(p.keys || {})).find(k => k && k.action.type === 'voice') || {};
+    $('mlist').hidden = true; mDraw();
+    startLocal({ phrase: (sayKey.action || {}).phrase || 'done', lang: (sayKey.action || {}).lang || '' }, m, 'Reply to ' + m.from + ' · ' + m.app);
+  }
   else if (b.hasAttribute('data-open')) { b.disabled = true; b.textContent = 'Opening...'; $('mlist').hidden = true; msgFetch({ op: 'open', id: +row.dataset.id }); }
 });
+
+/* ---------- idle screen: after a while untouched, a big clock, the song and the PC's temperature ---------- */
+const Z = { on: false, last: Date.now(), clock: null, timer: null, drift: null, have: '', art: null };
+const zcfg = () => (deck && deck.idle) || { after: 0 };
+const zbusy = () => ['voice', 'remote', 'player', 'mixer', 'mlist', 'ask', 'stat', 'speed', 'scr', 'lost'].some(id => !$(id).hidden);
+document.addEventListener('pointerdown', e => { Z.last = Date.now(); if (Z.on && !e.target.closest('#idle')) zoff(); }, true);
+document.addEventListener('keydown', () => { Z.last = Date.now(); }, true);
+setInterval(() => {
+  const c = zcfg();
+  if (!Z.on && c.after && !document.hidden && Date.now() - Z.last > c.after * 60000 && !zbusy()) zon();
+  else if (Z.on && (!c.after || !$('lost').hidden)) zoff();
+}, 3000);
+function zon() {
+  const c = zcfg(); Z.on = true;
+  $('idle').classList.toggle('pic', !!c.image);
+  $('idle').style.setProperty('--img', c.image ? 'url("/icons/' + c.image + '")' : 'none');
+  $('idle').style.setProperty('--dim', (c.dim || 0) / 100);
+  $('zsong').hidden = true; $('zpc').hidden = true;
+  $('idle').hidden = false; zclock(); Z.clock = setInterval(zclock, 1000);
+  Z.drift = setInterval(() => { $('zin').style.setProperty('--dx', Math.round(Math.random() * 24 - 12) + 'px'); $('zin').style.setProperty('--dy', Math.round(Math.random() * 16 - 12) + 'px'); }, 60000);
+  if (c.song || c.temp) zpoll();
+}
+function zoff() {
+  if (!Z.on) return;
+  Z.on = false; Z.last = Date.now(); $('idle').hidden = true;
+  clearInterval(Z.clock); clearInterval(Z.drift); clearTimeout(Z.timer);
+}
+$('idle').addEventListener('pointerdown', e => e.preventDefault());
+$('idle').addEventListener('click', zoff);  // the touch that wakes it is not passed to the buttons underneath
+function zclock() {
+  const d = new Date();
+  const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(d);  // 17:25, or 5:25 with a small "pm"
+  const big = parts.filter(x => x.type !== 'dayPeriod').map(x => x.value).join('').trim(), pm = parts.find(x => x.type === 'dayPeriod');
+  $('ztime').innerHTML = esc(big) + (pm ? '<small>' + esc(pm.value) + '</small>' : '');
+  $('zdate').textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+}
+async function zpoll() {
+  if (!Z.on) return;
+  try {
+    const r = await api('/api/idle', { have: Z.have }); if (!Z.on) return;
+    const s = r.song;
+    if (s) { if (s.art) Z.art = s.art; else if (s.none || s.key !== Z.have) Z.art = null; Z.have = s.none ? '' : s.key; }
+    const song = s && !s.none && s.title;
+    $('zsong').hidden = !song;
+    if (song) {
+      $('ztitle').textContent = s.title; $('zartist').textContent = s.artist || s.player || '';
+      const sig = Z.have + !!Z.art;
+      if ($('zart').dataset.sig !== sig) { $('zart').dataset.sig = sig; $('zart').innerHTML = Z.art ? '<img src="' + Z.art + '" alt="">' : glyph('music'); }
+      $('zbars').classList.toggle('on', !!s.playing);
+    }
+    const pc = r.pc, chip = (c, v, t) => '<span style="--c:' + c + '">' + v + ' <em>' + t + '</em></span>';
+    $('zpc').hidden = !pc;
+    if (pc) {
+      const t = pc.temp, tc = t == null ? '' : t < 65 ? LV.ok : t < 80 ? LV.warn : LV.hot;
+      $('zpc').innerHTML = (t != null ? chip(tc, Math.round(t) + '°', 'Graphics card') : '') + chip(SPC.cpu, Math.round(pc.cpu) + '%', 'CPU') + (pc.gpu != null ? chip(SPC.down, Math.round(pc.gpu) + '%', 'GPU') : '');
+    }
+  } catch (e) { $('zsong').hidden = true; $('zpc').hidden = true; }
+  if (Z.on) Z.timer = setTimeout(zpoll, document.hidden ? 10000 : 3000);
+}
 
 async function tick() {
   try {
