@@ -29,7 +29,7 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .key.bad { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .say { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: 84vw; padding: 12px 18px; border-radius: 10px;
-  background: #ffe1de; color: #3a0a05; font: 500 16px/1.35 var(--sans); z-index: 6; }
+  background: #ffe1de; color: #3a0a05; font: 500 16px/1.35 var(--sans); z-index: 8; }
 .say.ok { background: #e9edf3; color: #1d2129; }
 .lost { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(29,33,41,.95); }
 .lost div { max-width: 26em; } .lost h1 { font: 700 26px/1.2 var(--cond); margin-bottom: 10px; } .lost p { font-size: 17px; line-height: 1.5; color: var(--quiet); }
@@ -106,6 +106,41 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .askbtns button { flex: 1 1 30%; min-height: 54px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--edge); background: none; color: var(--text); font: 600 18px var(--cond); }
 .askbtns button:first-child { background: #7fd67a; border-color: #7fd67a; color: #07260a; }
 .asklater { align-self: flex-end; border: 0; background: none; color: var(--quiet); font: 500 15px var(--sans); padding: 6px 2px; }
+.askbtns button.danger { background: #d93a2e; border-color: #d93a2e; color: #fff; }
+.panel { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
+  padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+.panel .phead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .panel .phead b { flex: 1; }
+.panel .phead button, .panel .pbtn { min-height: 46px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--edge); background: none; color: var(--text); font: 600 17px var(--cond); }
+.panel .phead button.done { background: #7fd67a; border-color: #7fd67a; color: #07260a; }
+.pbody { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+.stgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.card { background: var(--well); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.card h3 { margin: 0; font: 600 14px var(--sans); color: var(--quiet); text-transform: uppercase; letter-spacing: .04em; }
+.card .big { font: 700 34px/1.05 var(--cond); font-variant-numeric: tabular-nums; } .card .big small { font-size: 18px; color: var(--quiet); font-weight: 600; }
+.card .sub { font: 500 15px/1.35 var(--sans); color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .sub b { color: var(--text); font-weight: 600; }
+.bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; } .bar i { display: block; height: 100%; background: #7fd67a; border-radius: 4px; }
+.bar.warn i { background: #f2b84b; } .bar.hot i { background: #ff6a5e; }
+.cores { display: flex; gap: 2px; align-items: flex-end; height: 34px; margin-top: 2px; } .cores i { flex: 1; background: #7fd67a; border-radius: 2px 2px 0 0; min-height: 2px; opacity: .85; }
+.rowl { display: flex; justify-content: space-between; gap: 8px; font: 500 15px/1.5 var(--sans); } .rowl span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rowl span:last-child { color: var(--quiet); flex: none; font-variant-numeric: tabular-nums; }
+.stnote { margin: 10px 2px 2px; color: var(--quiet); font: 500 14px/1.4 var(--sans); }
+.spd { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.spdlive { font: 700 72px/1 var(--cond); font-variant-numeric: tabular-nums; } .spdlive small { font-size: 26px; color: var(--quiet); }
+.spdphase { font: 600 18px var(--sans); color: var(--quiet); }
+.spdbar { width: min(520px, 90%); } .spdres { display: flex; gap: 10px; width: 100%; max-width: 720px; } .spdres .card { flex: 1; align-items: center; }
+.spdres .card .big { font-size: 28px; }
+.scr { position: fixed; inset: 0; z-index: 6; background: #000; overflow: hidden; display: flex; flex-direction: column; }
+.scr:not([hidden]) { display: flex; }
+.scrview { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.scrview img { flex: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.scrbar { flex: none; display: flex; align-items: center; gap: 5px; overflow-x: auto; padding: 4px calc(6px + env(safe-area-inset-right)) 4px calc(6px + env(safe-area-inset-left)); background: #15181d; }
+.scrbar[hidden] { display: none; }
+.scrbar button { flex: none; min-height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid #3a4250; background: none; color: #e8ecf2; font: 600 14px var(--cond); }
+.scrbar #scrmons, .scrbar #scrkeys { display: flex; gap: 5px; } .scrbar #scrkeys[hidden] { display: none; }
+.scrbar button.on { background: #7fd67a; border-color: #7fd67a; color: #07260a; } .scrbar .sp { flex: 1; } .scrbar .fps { flex: none; color: #8a93a3; font: 500 12px var(--sans); min-width: 3.2em; }
+.scrbar button.done { background: #e8ecf2; color: #111; }
+.scrshow { position: absolute; top: 8px; right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(16,18,22,.7); color: #fff; font: 700 20px var(--cond); }
+.scrmsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #c8ced8; font: 500 17px/1.4 var(--sans); text-align: center; max-width: 80%; }
 .mixer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
   padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
 .mxhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .mxhead b { flex: 1; }
@@ -133,6 +168,27 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
   .foot { padding: 4px 0 6px 8px; } .foot button { width: auto; padding: 0 12px; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .key.bad, .dot.on { animation: none; } .key .x { transition: none; } }
+/* Message bubbles: Facebook, Messenger and Instagram messages that reached the PC */
+.mhead { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: 26%; z-index: 7; width: 62px; height: 62px; padding: 3px; border: 0; border-radius: 50%; background: var(--ring); box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: mpop .35s cubic-bezier(.3,1.6,.5,1); }
+.mhead[hidden], .mpeek[hidden], .mlist[hidden] { display: none; }
+.mav { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #2a2f38 center/cover; color: #fff; font: 700 22px var(--sans); border: 2px solid #111; }
+.mhead .mn { position: absolute; top: -4px; left: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #f02849; color: #fff; font: 700 13px/22px var(--sans); border: 2px solid #111; }
+.mhead .mapp, .mrow .mapp { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ring); border: 2px solid #111; display: flex; align-items: center; justify-content: center; color: #fff; font: 800 11px var(--sans); }
+.mpeek { position: fixed; right: calc(84px + env(safe-area-inset-right)); top: 26%; z-index: 7; max-width: min(62vw, 420px); padding: 10px 14px; border-radius: 18px 18px 4px 18px; background: #fff; color: #111; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: mslide .3s ease-out; }
+.mpeek b { display: block; font: 700 15px var(--sans); } .mpeek span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 400 15px/1.3 var(--sans); white-space: pre-line; }
+.mlist { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; background: rgba(12,14,18,.96); padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+.mtop { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: #e8ecf2; } .mtop h2 { flex: 1; margin: 0; font: 700 20px var(--sans); }
+.mtop button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #3a4250; background: none; color: #e8ecf2; font: 600 15px var(--cond); } .mtop .done { background: #e8ecf2; color: #111; border-color: #e8ecf2; }
+.mitems { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.mrow { display: flex; gap: 10px; align-items: flex-end; }
+.mrow .mpic { position: relative; flex: none; width: 46px; height: 46px; padding: 2px; border-radius: 50%; background: var(--ring); }
+.mrow .mav { font-size: 17px; }
+.mbody { flex: 1; min-width: 0; } .mwho { color: #9aa3b2; font: 500 13px var(--sans); margin: 0 0 3px 12px; } .mwho b { color: #e8ecf2; }
+.mbub { display: inline-block; max-width: 100%; padding: 9px 14px; border-radius: 18px 18px 18px 4px; background: #2b303a; color: #f2f4f8; font: 400 16px/1.35 var(--sans); white-space: pre-line; overflow-wrap: anywhere; }
+.mact { display: flex; gap: 8px; margin: 6px 0 0 4px; } .mact button { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 0; background: var(--ring); color: #fff; font: 600 14px var(--sans); } .mact .mx { background: #3a4250; }
+.ring-Messenger { --ring: linear-gradient(135deg, #00b2ff, #006aff 45%, #a033ff); } .ring-Instagram { --ring: linear-gradient(45deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); } .ring-Facebook { --ring: #1877f2; }
+@keyframes mpop { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mslide { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 </head>
 <body>
@@ -175,10 +231,33 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
   <div class="mxhead"><b>Volume mixer</b><button id="mxdone">Close</button></div>
   <div class="mxlist" id="mxlist"></div>
 </div>
+<button class="mhead" id="mhead" hidden aria-label="Messages"><span class="mav" id="mheadav"></span><span class="mn" id="mheadn"></span><span class="mapp" id="mheadapp"></span></button>
+<div class="mpeek" id="mpeek" hidden><b id="mpeekwho"></b><span id="mpeektext"></span></div>
+<div class="mlist" id="mlist" hidden><div class="mtop"><h2>Messages</h2><button id="mclear">Clear all</button><button class="done" id="mdone">Close</button></div><div class="mitems" id="mitems"></div></div>
 <div class="ask" id="ask" hidden><div class="askbox" role="alertdialog" aria-labelledby="asktitle">
   <b id="asktitle"></b><p id="asktext"></p><div class="askbtns" id="askbtns"></div>
   <button class="asklater" id="asklater">Decide on the PC</button>
 </div></div>
+<div class="panel" id="stat" hidden>
+  <div class="phead"><b>PC status</b><button class="done" id="stdone">Close</button></div>
+  <div class="pbody" id="stbody"></div>
+</div>
+<div class="panel" id="speed" hidden>
+  <div class="phead"><b>Speed test</b><button id="spagain">Run again</button><button class="done" id="spdone">Close</button></div>
+  <div class="spd"><div class="spdphase" id="spphase"></div><div class="spdlive" id="splive"></div><div class="bar spdbar"><i id="spbar"></i></div>
+  <div class="spdres" id="spres"></div><div class="stnote" id="spwho"></div></div>
+</div>
+<div class="scr" id="scr" hidden>
+  <div class="scrbar" id="scrbar">
+    <span id="scrmons"></span>
+    <button data-mode="watch">Watch</button><button data-mode="click">Click</button><button data-mode="closer">Close window</button><button data-mode="phone">To phone</button>
+    <span id="scrkeys" hidden><button data-key="esc">Esc</button> <button data-key="enter">Enter</button> <button data-key="alttab">Alt+Tab</button></span>
+    <button id="scrq">Sharp</button><span class="fps" id="scrfps"></span><span class="sp"></span>
+    <button id="scrhide" aria-label="Hide this bar">Hide</button><button class="done" id="scrdone">Close</button>
+  </div>
+  <div class="scrview" id="scrview"><img id="scrimg" alt="The PC's screen"><div class="scrmsg" id="scrmsg"></div></div>
+  <button class="scrshow" id="scrshow" hidden aria-label="Show the bar">☰</button>
+</div>
 <div class="say" id="say" role="status" hidden></div>
 <div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
 <script src="/shared.js"></script>
@@ -216,11 +295,15 @@ function draw() {
     if (k) {
       el.innerHTML = keyFace(k); paint(el, k); el.dataset.slot = i; el._k = k;
       if (k.action.type === 'nowplaying') el.dataset.media = 1;
+      if (k.action.type === 'status') el.dataset.status = 1;
+      if (k.action.type === 'speedtest') el.dataset.speed = 1;
       if (k.action.type === 'open') el.insertAdjacentHTML('beforeend', '<span class="x" data-x role="button" aria-label="Close ' + esc(k.label) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>');
     }
     $('grid').appendChild(el);
   }
   lights(); mediaFaces();
+  if (document.querySelector('.key[data-status]') && !ST.open) statusTick();
+  if (document.querySelector('.key[data-speed]')) api('/api/speedtest', { page, slot: document.querySelector('.key[data-speed]').dataset.slot, op: 'state' }).then(speedFace).catch(() => {});
 }
 function lights() {
   $('live').textContent = obs.live ? 'Live ' + short(obs.liveTime) : '';
@@ -250,6 +333,10 @@ async function press(el) {
   if (a.type === 'browser') return startRemote(el);
   if (a.type === 'nowplaying') return openPlayer(el);
   if (a.type === 'mixer') return openMixer(el);
+  if (a.type === 'power') return askPower(el);
+  if (a.type === 'status') return openStatus(el);
+  if (a.type === 'speedtest') return openSpeed(el);
+  if (a.type === 'screen') return openScreen(el);
   try { const r = await api('/api/press', { page, slot: el.dataset.slot }); if (r.message) say(r.message, true); }
   catch (e) { oops(el, e); }
 }
@@ -261,22 +348,235 @@ async function closeProgram(el, force) {
   try { closed(await api('/api/close', { page, slot: el.dataset.slot, force })); }
   catch (e) { oops(el, e); }
 }
-// A program asked something while closing (like "Save changes?"): show it, the tap presses it on the PC.
-function closed(r) {
-  if (!r.ask) { $('ask').hidden = true; return say(r.message, true); }
-  const q = r.ask;
-  $('asktitle').textContent = q.label + ' asks';
-  $('asktext').textContent = q.text || q.title;
-  $('askbtns').innerHTML = q.buttons.map(b => '<button>' + esc(b) + '</button>').join('');
-  [...$('askbtns').children].forEach((b, i) => b.onclick = async () => {
-    if (navigator.vibrate) navigator.vibrate(12);
-    $('askbtns').querySelectorAll('button').forEach(x => x.disabled = true);
-    try { closed(await api('/api/close/answer', { id: q.id, button: q.buttons[i] })); }
-    catch (e) { $('ask').hidden = true; oops(null, e); }
+// A question on the phone: resolves with the index of the tapped button, or -1.
+function sheet(title, text, buttons, later, danger) {
+  return new Promise(done => {
+    $('asktitle').textContent = title; $('asktext').textContent = text;
+    $('askbtns').innerHTML = buttons.map((b, i) => '<button' + (danger && !i ? ' class="danger"' : '') + '>' + esc(b) + '</button>').join('');
+    const btns = [...$('askbtns').children];
+    if (danger) { btns[0].disabled = true; setTimeout(() => btns[0].disabled = false, 600); }  // no tap-through by accident
+    btns.forEach((b, i) => b.onclick = () => { if (navigator.vibrate) navigator.vibrate(12); btns.forEach(x => x.disabled = true); done(i); });
+    $('asklater').hidden = !later; $('asklater').textContent = later || ''; $('asklater').onclick = () => { $('ask').hidden = true; done(-1); };
+    $('ask').hidden = false;
   });
-  $('ask').hidden = false;
 }
-$('asklater').onclick = () => { $('ask').hidden = true; };
+// A program asked something while closing (like "Save changes?"): show it, the tap presses it on the PC.
+async function closed(r) {
+  if (!r.ask) { $('ask').hidden = true; return say(r.message, true); }
+  const q = r.ask, i = await sheet(q.label + ' asks', q.text || q.title, q.buttons, 'Decide on the PC');
+  if (i < 0) return;
+  try { closed(await api('/api/close/answer', { id: q.id, button: q.buttons[i] })); }
+  catch (e) { $('ask').hidden = true; oops(null, e); }
+}
+
+/* ---------- power: always asks first ---------- */
+const POWER_ASK = {
+  lock: ['Lock the PC?', 'You will need your PIN or password to get back in.', 'Lock'],
+  sleep: ['Put the PC to sleep?', 'The phone loses the PC until it wakes up again.', 'Sleep'],
+  restart: ['Restart the PC?', 'Programs close. If one has unsaved work, Windows may wait for you on the PC.', 'Restart'],
+  shutdown: ['Shut down the PC?', 'Programs close. If one has unsaved work, Windows may wait for you on the PC.', 'Shut down'],
+  signout: ['Sign out of Windows?', 'Programs close. If one has unsaved work, Windows may wait for you on the PC.', 'Sign out'] };
+async function askPower(el) {
+  const q = POWER_ASK[el._k.action.target]; if (!q) return say('This power button has no action set.');
+  const i = await sheet(q[0], q[1], [q[2], 'Cancel'], null, true);
+  $('ask').hidden = true;
+  if (i !== 0) return;
+  try { const r = await api('/api/power', { page, slot: el.dataset.slot, confirm: true }); say(r.message, true); }
+  catch (e) { oops(el, e); }
+}
+
+/* ---------- PC status: details on the phone, a short reading on the button ---------- */
+const ST = { open: false, slot: null, timer: null, busy: false };
+const gb = b => (b / 1073741824).toFixed(b >= 1e11 ? 0 : 1);
+const rate = b => { const m = b * 8 / 1e6; return m >= 10 ? m.toFixed(0) + ' Mbps' : m >= 0.1 ? m.toFixed(1) + ' Mbps' : (b * 8 / 1e3).toFixed(0) + ' kbps'; };
+const mbs = b => (b / 1048576).toFixed(b >= 1048576 * 10 ? 0 : 1) + ' MB/s';
+const bar = (pct, warn = 75, hot = 90) => '<div class="bar' + (pct >= hot ? ' hot' : pct >= warn ? ' warn' : '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>';
+function openStatus(el) { ST.open = true; ST.slot = el.dataset.slot; $('stbody').innerHTML = '<p class="stnote">Reading the PC...</p>'; $('stat').hidden = false; ST.busy = false; statusTick(); }
+function closeStatus() { ST.open = false; clearTimeout(ST.timer); $('stat').hidden = true; }
+async function statusTick() {
+  clearTimeout(ST.timer);
+  if (ST.busy) return;
+  ST.busy = true;
+  const keys = [...document.querySelectorAll('.key[data-status]')];
+  const slot = ST.open ? ST.slot : keys.length ? keys[0].dataset.slot : null;
+  if (slot != null && !document.hidden) {
+    try {
+      const r = await api('/api/status', { page, slot });
+      keys.forEach(k => k.querySelector('.tape').textContent = 'CPU ' + Math.round(r.cpu.pct) + ' · RAM ' + Math.round(r.mem.used / r.mem.total * 100) + '%');
+      if (ST.open) drawStatus(r);
+    } catch (e) { if (ST.open) $('stbody').innerHTML = '<p class="stnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; }
+  }
+  ST.busy = false;
+  if (ST.open || keys.length) ST.timer = setTimeout(statusTick, ST.open ? 1000 : 3000);
+}
+function drawStatus(r) {
+  const c = r.cpu, m = r.mem, g = r.gpu || {}, d = r.disk, n = r.net, mp = m.used / m.total * 100;
+  const up = r.uptime, days = Math.floor(up / 86400), hrs = Math.floor(up % 86400 / 3600), mins = Math.floor(up % 3600 / 60);
+  const cards = [
+    '<div class="card"><h3>Processor</h3><div class="big">' + Math.round(c.pct) + '<small>%</small>' + (c.mhz ? ' <small>' + (c.mhz / 1000).toFixed(2) + ' GHz</small>' : '') + '</div>' + bar(c.pct) +
+      '<div class="cores">' + c.cores.map(x => '<i style="height:' + Math.max(4, x) + '%"></i>').join('') + '</div><div class="sub">' + esc(c.name) + '</div></div>',
+    '<div class="card"><h3>Memory</h3><div class="big">' + gb(m.used) + ' <small>of ' + gb(m.total) + ' GB</small></div>' + bar(mp, 80, 92) + '<div class="sub"><b>' + Math.round(mp) + '%</b> in use, ' + gb(m.total - m.used) + ' GB free</div></div>',
+    '<div class="card"><h3>Graphics card</h3><div class="big">' + (g.pct != null ? Math.round(g.pct) + '<small>%</small>' : '-') + (g.temp != null ? ' <small>' + Math.round(g.temp) + ' °C</small>' : '') + '</div>' + bar(g.pct || 0) +
+      '<div class="sub">' + [g.mem_total ? '<b>' + (g.mem_used / 1024).toFixed(1) + '</b> of ' + (g.mem_total / 1024).toFixed(0) + ' GB video memory' : '', g.power != null ? '<b>' + Math.round(g.power) + '</b> W' : '', g.fan != null ? 'fan ' + Math.round(g.fan) + '%' : ''].filter(Boolean).join(' · ') + '</div><div class="sub">' + esc(g.name || '') + '</div></div>',
+    '<div class="card"><h3>Network</h3><div class="big">↓ ' + rate(n.down) + '</div><div class="sub">↑ <b>' + rate(n.up) + '</b></div><div class="sub">' + esc((n.adapters[0] || {}).name || '') + '</div></div>',
+    '<div class="card"><h3>Disk</h3><div class="big">' + Math.round(d.pct) + '<small>% busy</small></div><div class="sub">read <b>' + mbs(d.read) + '</b> · write <b>' + mbs(d.write) + '</b></div>' +
+      r.drives.map(x => { const p = x.used / x.total * 100; return '<div class="rowl"><span>' + esc(x.name) + '</span><span>' + gb(x.total - x.used) + ' GB free of ' + gb(x.total) + '</span></div>' + bar(p, 85, 93); }).join('') + '</div>',
+    '<div class="card"><h3>Busiest programs</h3>' + r.procs.map(x => '<div class="rowl"><span>' + esc(x.name) + '</span><span>' + x.cpu.toFixed(1) + '% · ' + Math.round(x.mem / 1048576) + ' MB</span></div>').join('') + '</div>'];
+  $('stbody').innerHTML = '<div class="stgrid">' + cards.join('') + '</div><p class="stnote">On for ' + (days ? days + ' d ' : '') + hrs + ' h ' + mins + ' min. Windows does not share the processor\'s temperature without extra software; the graphics card\'s is shown.</p>';
+}
+$('stdone').onclick = closeStatus;
+
+/* ---------- speed test: runs on the PC, results here ---------- */
+const SP = { open: false, slot: null, timer: null };
+function speedFace(r) { const l = r && (r.phase === 'done' ? r : r.last); document.querySelectorAll('.key[data-speed]').forEach(k => { if (l && l.down != null) k.querySelector('.tape').textContent = '↓' + Math.round(l.down) + ' ↑' + Math.round(l.up) + ' Mbps'; }); }
+async function openSpeed(el) { SP.open = true; SP.slot = el.dataset.slot; $('speed').hidden = false; drawSpeed({ phase: 'ping', progress: 0 }); speedTick('start'); }
+function closeSpeed() { SP.open = false; clearTimeout(SP.timer); $('speed').hidden = true; }
+async function speedTick(op) {
+  clearTimeout(SP.timer);
+  if (!SP.open) return;
+  try {
+    const r = await api('/api/speedtest', { page, slot: SP.slot, op: op || 'state' });
+    if (!SP.open) return;
+    drawSpeed(r); speedFace(r);
+    if (['ping', 'down', 'up'].includes(r.phase)) SP.timer = setTimeout(speedTick, 400);
+  } catch (e) { drawSpeed({ phase: 'error', error: e.told ? e.message : 'The PC did not answer. Check the cable.' }); }
+}
+function drawSpeed(r) {
+  const run = ['ping', 'down', 'up'].includes(r.phase);
+  $('spphase').textContent = { ping: 'Measuring the delay (ping)...', down: 'Download', up: 'Upload', done: 'Done', error: r.error || 'Something went wrong', idle: '' }[r.phase] || '';
+  $('splive').innerHTML = r.phase === 'down' || r.phase === 'up' ? Math.round(r.live) + ' <small>Mbps</small>' : r.phase === 'done' ? Math.round(r.down) + ' <small>Mbps down</small>' : r.phase === 'ping' && r.ping ? Math.round(r.ping) + ' <small>ms</small>' : '';
+  const step = { ping: 0, down: 1, up: 2, done: 3 }[r.phase] ?? 3;
+  $('spbar').style.width = (run ? (step + (r.progress || 0)) / 3 * 100 : r.phase === 'done' ? 100 : 0) + '%';
+  const v = (x, u) => x != null ? Math.round(x) + ' <small>' + u + '</small>' : '-';
+  $('spres').innerHTML = [['Ping', v(r.ping, 'ms')], ['Jitter', v(r.jitter, 'ms')], ['Download', v(r.down, 'Mbps')], ['Upload', v(r.up, 'Mbps')]].map(x => '<div class="card"><h3>' + x[0] + '</h3><div class="big">' + x[1] + '</div></div>').join('');
+  $('spwho').textContent = [r.isp, r.server ? 'server in ' + r.server : ''].filter(Boolean).join(' · ') + (r.phase === 'done' ? ' · This is the PC\'s internet speed.' : '');
+  $('spagain').disabled = run;
+}
+$('spdone').onclick = closeSpeed;
+$('spagain').onclick = () => { drawSpeed({ phase: 'ping', progress: 0 }); speedTick('start'); };
+
+/* ---------- screen mirror: watch a PC screen, tap to click, or close a window ---------- */
+const SC = { open: false, slot: null, mons: [], mon: +(localStorage.pdMon ?? -1), mode: 'watch', sharp: localStorage.pdSharp !== '0', url: null, frames: 0, t0: 0,
+  z: { s: 1, x: 0, y: 0 }, pts: new Map(), gesture: null };
+async function openScreen(el) {
+  SC.open = true; SC.slot = el.dataset.slot; SC.z = { s: 1, x: 0, y: 0 }; zoomApply();
+  $('scr').hidden = false; $('scrmsg').textContent = 'Connecting to the PC...'; $('scrbar').hidden = false; $('scrshow').hidden = true;
+  setMode('watch');
+  try {
+    SC.mons = (await api('/api/screen', { page, slot: SC.slot, op: 'monitors' })).monitors;
+    if (!(SC.mon >= 0 && SC.mon < SC.mons.length)) SC.mon = Math.max(0, SC.mons.findIndex(m => m.primary));
+    $('scrmons').innerHTML = SC.mons.map((m, i) => '<button data-mon="' + i + '" aria-label="Screen ' + (i + 1) + '">' + (i + 1) + (m.primary ? ' main' : '') + '</button>').join(' ');
+    monButtons(); scrLoop();
+  } catch (e) { $('scrmsg').textContent = e.told ? e.message : 'The PC did not answer. Check the cable.'; }
+}
+function closeScreen() { SC.open = false; $('scr').hidden = true; if (SC.url) { URL.revokeObjectURL(SC.url); SC.url = null; } $('scrimg').removeAttribute('src'); }
+function monButtons() { $('scrmons').querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', +b.dataset.mon === SC.mon)); $('scrq').textContent = SC.sharp ? 'Sharp' : 'Fast'; $('scrq').classList.toggle('on', SC.sharp); }
+function setMode(m) { SC.mode = m; $('scrbar').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); $('scrkeys').hidden = m !== 'click'; }
+async function scrLoop() {
+  const me = SC.slot;
+  SC.frames = 0; SC.t0 = performance.now();
+  while (SC.open && SC.slot === me) {
+    if (document.hidden) { await sleep(500); continue; }
+    try {
+      const w = SC.sharp ? Math.min(1600, Math.round(screen.width * devicePixelRatio)) : 960;
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch('/api/screen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ page, slot: SC.slot, op: 'frame', mon: SC.mon, w, q: SC.sharp ? 70 : 50 }) });
+      clearTimeout(t);
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error || 'The PC did not send the screen.'), { told: true }); }
+      const url = URL.createObjectURL(await r.blob()), img = $('scrimg');
+      img.src = url; await img.decode().catch(() => {});
+      if (SC.url) URL.revokeObjectURL(SC.url);
+      SC.url = url; $('scrmsg').textContent = ''; fitImage();
+      if (++SC.frames % 10 === 0) { $('scrfps').textContent = (10000 / (performance.now() - SC.t0)).toFixed(0) + ' fps'; SC.t0 = performance.now(); }
+    } catch (e) { if (!SC.open) return; $('scrmsg').textContent = e.told ? e.message : 'The PC did not answer. Check the cable.'; await sleep(1000); }
+  }
+}
+function fitImage() {
+  const img = $('scrimg'), v = $('scrview'), nw = img.naturalWidth, nh = img.naturalHeight; if (!nw) return;
+  const f = Math.min(v.clientWidth / nw, v.clientHeight / nh), w = Math.round(nw * f) + 'px', h = Math.round(nh * f) + 'px';
+  if (img.style.width !== w || img.style.height !== h) { img.style.width = w; img.style.height = h; }
+}
+function zoomApply() { const z = SC.z; $('scrimg').style.transform = z.s === 1 ? '' : 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')'; }
+function zoomClamp() {
+  const z = SC.z, img = $('scrimg'), w = img.clientWidth, h = img.clientHeight;
+  if (z.s <= 1.01) { z.s = 1; z.x = z.y = 0; return; }
+  z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y));
+}
+function spot(e) { const r = $('scrimg').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, in: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
+// "To phone": tap a message that popped up on the PC. The PC opens it, PhoneDeck notes the page,
+// closes the tab it opened and puts the game back in front; the phone then opens it in its app
+// (through the USB cable, which Android allows) or in its browser.
+async function toPhone(s) {
+  if (SC.busy) return;
+  SC.busy = true; say('Opening it on the PC...');
+  try {
+    const r = await api('/api/screen', { page, slot: SC.slot, mon: SC.mon, op: 'tophone', x: s.x, y: s.y });
+    const what = r.closed ? 'The tab on the PC was closed and your window is back in front.' : 'Your window on the PC is back in front.';
+    const btns = [r.app ? 'Open in app' : 'Open'].concat(r.deep ? ['Browser'] : []);
+    const i = await sheet(r.name || 'Open on the phone', what, btns, 'Not now');
+    $('ask').hidden = true;
+    if (i === 0 && r.app) await api('/api/screen', { page, slot: SC.slot, op: 'phoneapp', url: r.url, app: r.app });
+    else if (i === 0 || i === 1) window.open(r.url, '_blank');
+  } catch (e) { oops(null, e); }
+  SC.busy = false;
+}
+async function scrAct(body) { try { const r = await api('/api/screen', Object.assign({ page, slot: SC.slot, mon: SC.mon }, body)); if (body.op === 'closeat') closed(r); } catch (e) { oops(null, e); } }
+const sv = $('scrview');
+sv.addEventListener('pointerdown', e => {
+  SC.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { sv.setPointerCapture(e.pointerId); } catch (x) {}
+  if (SC.pts.size === 1) {
+    SC.gesture = { kind: 'tap', x0: e.clientX, y0: e.clientY, z0: { ...SC.z }, t0: performance.now(), lastY: e.clientY, scrolled: 0 };
+    clearTimeout(SC.hold);
+    if (SC.mode === 'click') SC.hold = setTimeout(() => { if (SC.gesture && SC.gesture.kind === 'tap') { const s = spot(e); if (s.in) { SC.gesture.kind = 'done'; if (navigator.vibrate) navigator.vibrate(20); scrAct({ op: 'click', x: s.x, y: s.y, how: 'right' }); } } }, 600);
+  } else if (SC.pts.size === 2) {
+    clearTimeout(SC.hold);
+    const [a, b] = [...SC.pts.values()], img = $('scrimg').getBoundingClientRect();
+    SC.gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, z0: { ...SC.z }, base: { x: img.left - SC.z.x, y: img.top - SC.z.y } };
+  }
+});
+sv.addEventListener('pointermove', e => {
+  if (!SC.pts.has(e.pointerId)) return;
+  SC.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const g = SC.gesture; if (!g) return;
+  if (g.kind === 'pinch' && SC.pts.size === 2) {
+    const [a, b] = [...SC.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = Math.min(6, Math.max(1, g.z0.s * d / g.d0));
+    const ux = (g.m0.x - g.base.x - g.z0.x) / g.z0.s, uy = (g.m0.y - g.base.y - g.z0.y) / g.z0.s;  // the picture spot under the fingers stays there
+    SC.z = { s, x: m.x - g.base.x - ux * s, y: m.y - g.base.y - uy * s }; zoomClamp(); zoomApply();
+  } else if (SC.pts.size === 1 && (g.kind === 'tap' || g.kind === 'pan' || g.kind === 'scroll')) {
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (g.kind === 'tap' && Math.hypot(dx, dy) > 12) { clearTimeout(SC.hold); g.kind = SC.z.s > 1 ? 'pan' : SC.mode === 'click' ? 'scroll' : 'none'; }
+    if (g.kind === 'pan') { SC.z.x = g.z0.x + dx; SC.z.y = g.z0.y + dy; zoomClamp(); zoomApply(); }
+    if (g.kind === 'scroll') { const step = g.lastY - e.clientY; g.scrolled += step; g.lastY = e.clientY; if (Math.abs(g.scrolled) >= 40) { scrAct({ op: 'scroll', d: -Math.round(g.scrolled / 40) * 120 }); /* finger up: the page moves up, like on a phone */ g.scrolled = 0; } }
+  }
+});
+['pointerup', 'pointercancel'].forEach(n => sv.addEventListener(n, e => {
+  SC.pts.delete(e.pointerId); clearTimeout(SC.hold);
+  const g = SC.gesture;
+  if (n === 'pointerup' && g && g.kind === 'tap' && SC.pts.size === 0) {
+    const s = spot(e), now = performance.now(), dbl = SC.lastTap && now - SC.lastTap.t < 350 && Math.hypot(e.clientX - SC.lastTap.x, e.clientY - SC.lastTap.y) < 30;
+    SC.lastTap = { t: now, x: e.clientX, y: e.clientY };
+    if (SC.mode === 'watch') { if (dbl) { SC.z = { s: 1, x: 0, y: 0 }; zoomApply(); } }
+    else if (s.in && SC.mode === 'click') scrAct({ op: 'click', x: s.x, y: s.y, how: 'left' });
+    else if (s.in && SC.mode === 'closer') scrAct({ op: 'closeat', x: s.x, y: s.y });
+    else if (s.in && SC.mode === 'phone') toPhone(s);
+  }
+  if (SC.pts.size === 0) SC.gesture = null;
+  else if (g && g.kind === 'pinch') SC.gesture = { kind: 'none' };
+}));
+$('scrbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mon != null) { SC.mon = +b.dataset.mon; localStorage.pdMon = SC.mon; SC.z = { s: 1, x: 0, y: 0 }; zoomApply(); monButtons(); }
+  else if (b.dataset.mode) setMode(b.dataset.mode);
+  else if (b.dataset.key) scrAct({ op: 'key', key: b.dataset.key });
+});
+$('scrq').onclick = () => { SC.sharp = !SC.sharp; localStorage.pdSharp = SC.sharp ? '1' : '0'; monButtons(); };
+$('scrhide').onclick = () => { $('scrbar').hidden = true; $('scrshow').hidden = false; requestAnimationFrame(fitImage); };
+$('scrshow').onclick = () => { $('scrbar').hidden = false; $('scrshow').hidden = true; requestAnimationFrame(fitImage); };
+$('scrdone').onclick = closeScreen;
+addEventListener('resize', () => { if (SC.open) { fitImage(); SC.z = { s: 1, x: 0, y: 0 }; zoomApply(); } });
 function dropHold() { clearTimeout(holdTimer); holdTimer = null; document.querySelectorAll('.x.hold').forEach(x => x.classList.remove('hold')); }
 $('grid').addEventListener('pointerdown', e => {
   const x = e.target.closest('[data-x]');
@@ -722,11 +1022,61 @@ function fs() { $('full').hidden = !!document.fullscreenElement || matchMedia('(
 document.addEventListener('fullscreenchange', fs);
 addEventListener('resize', draw);
 
+// Message bubbles: Facebook, Messenger and Instagram messages that reached the PC show up here as a
+// chat head. Tap it to read them; Open shows the chat in the phone's app (through the USB cable).
+const MS = { rev: -1, items: [], seen: new Set(JSON.parse(localStorage.pdMsgSeen || '[]')), peek: null, busy: false };
+const APPLETTER = { Messenger: 'm', Instagram: 'ig', Facebook: 'f' };
+function mAvatar(el, m) { el.style.backgroundImage = m.pic ? 'url("' + m.pic + '")' : ''; el.textContent = m.pic ? '' : (m.from.trim()[0] || '?').toUpperCase(); }
+function ago(t) { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'; }
+async function msgFetch(body) {
+  if (MS.busy) return; MS.busy = true;
+  try {
+    const r = await api('/api/messages', body || { op: 'list' });
+    MS.rev = r.rev; MS.items = r.items;
+    const fresh = MS.items.filter(m => !MS.seen.has(m.id));
+    if (fresh.length) {
+      fresh.forEach(m => MS.seen.add(m.id)); localStorage.pdMsgSeen = JSON.stringify([...MS.seen].slice(-200));
+      if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+      if ($('mlist').hidden) mPeek(fresh[fresh.length - 1]);
+    }
+    mDraw();
+  } catch (e) { if (body) oops(null, e); }
+  MS.busy = false;
+}
+function mPeek(m) {
+  $('mpeekwho').textContent = m.from; $('mpeektext').textContent = m.text || m.app;
+  $('mpeek').hidden = false; clearTimeout(MS.peek); MS.peek = setTimeout(() => $('mpeek').hidden = true, 6000);
+}
+function mDraw() {
+  const n = MS.items.length, last = MS.items[n - 1];
+  $('mhead').hidden = !n || !$('mlist').hidden;
+  if (!n) { $('mpeek').hidden = true; if (!$('mlist').hidden) $('mlist').hidden = true; return; }
+  $('mhead').className = 'mhead ring-' + last.app; mAvatar($('mheadav'), last);
+  $('mheadn').textContent = n; $('mheadn').hidden = n < 2; $('mheadapp').textContent = APPLETTER[last.app] || '';
+  if ($('mlist').hidden) return;
+  $('mitems').innerHTML = MS.items.slice().reverse().map(m =>
+    '<div class="mrow ring-' + esc(m.app) + '" data-id="' + m.id + '"><div class="mpic"><span class="mav"></span><span class="mapp">' + esc(APPLETTER[m.app] || '') + '</span></div>' +
+    '<div class="mbody"><p class="mwho"><b>' + esc(m.from) + '</b> · ' + esc(m.app) + ' · ' + ago(m.at) + '</p>' +
+    (m.text ? '<div class="mbub">' + esc(m.text) + '</div>' : '') +
+    '<div class="mact"><button data-open>Open in ' + esc(m.pkg === 'com.facebook.orca' ? 'Messenger' : m.app) + '</button><button class="mx" data-x aria-label="Dismiss">✕</button></div></div></div>').join('');
+  $('mitems').querySelectorAll('.mrow').forEach(r => mAvatar(r.querySelector('.mav'), MS.items.find(m => m.id === +r.dataset.id)));
+}
+$('mhead').onclick = () => { $('mpeek').hidden = true; $('mlist').hidden = false; mDraw(); };
+$('mpeek').onclick = $('mhead').onclick;
+$('mdone').onclick = () => { $('mlist').hidden = true; mDraw(); };
+$('mclear').onclick = () => { $('mlist').hidden = true; msgFetch({ op: 'dismiss', id: 'all' }); };
+$('mitems').addEventListener('click', e => {
+  const b = e.target.closest('button'), row = e.target.closest('.mrow'); if (!b || !row) return;
+  if (b.hasAttribute('data-x')) msgFetch({ op: 'dismiss', id: +row.dataset.id });
+  else if (b.hasAttribute('data-open')) { b.disabled = true; b.textContent = 'Opening...'; $('mlist').hidden = true; msgFetch({ op: 'open', id: +row.dataset.id }); }
+});
+
 async function tick() {
   try {
     const s = await api('/api/state');
     if (!deck || s.rev !== deck.rev) { deck = await api('/api/deck'); draw(); }
     obs = s.obs; open = s.open || []; lights(); misses = 0; $('lost').hidden = true;
+    if (s.msgs !== undefined && s.msgs !== MS.rev) msgFetch();
   } catch (e) { if (++misses > 1) $('lost').hidden = false; }
   setTimeout(tick, 1000);
 }

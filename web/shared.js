@@ -38,6 +38,14 @@ const GLYPHS = {
   tabs: '<path d="M2.500 19.500V6a1.500 1.500 0 0 1 1.500-1.500h5L11 7.500h9a1.500 1.500 0 0 1 1.500 1.500v10.500z"/><path d="M2.500 7.500H11"/><path d="M12 11.500l4.500 4 -2 .3 1.200 2.400" fill="currentColor"/>',
   shot: '<path d="M3 8V4.500A1.500 1.500 0 0 1 4.500 3H8M16 3h3.500A1.500 1.500 0 0 1 21 4.500V8M21 16v3.500a1.500 1.500 0 0 1-1.500 1.500H16M8 21H4.500A1.500 1.500 0 0 1 3 19.500V16"/><circle cx="12" cy="12" r="3.500" fill="currentColor"/>',
   bolt: '<path d="M13 2.500L5 13.500h6l-1 8 8-11h-6z" fill="currentColor"/>',
+  power: '<path d="M12 3v8"/><path d="M7 6.2a7.5 7.5 0 1 0 10 0"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  sleep: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  restart: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/>',
+  signout: '<path d="M14 4H5v16h9"/><path d="M10 12h10M16.5 8.5L20 12l-3.5 3.5"/>',
+  gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><circle cx="12" cy="17" r="1.3" fill="currentColor"/>',
+  speed: '<path d="M3.5 15a8.5 8.5 0 0 1 17 0"/><path d="M12 15l5.5-4.5"/><path d="M6 19h12"/>',
+  monitor: '<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',
 };
 const COLORS = {
   slate: ['#aab4c2', '#1c222b'], red: ['#ff6a5e', '#2b0905'], amber: ['#ffbe4d', '#2b1c00'],

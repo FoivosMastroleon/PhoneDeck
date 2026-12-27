@@ -143,6 +143,8 @@ class Store:
                                      "note" if t == "note" else "app" if t else "here")
                     if a["type"] == "nowplaying":
                         shown["player"] = a.get("player") or ""
+                    if a["type"] == "power":  # which one, so the phone can ask the right question
+                        shown["target"] = a.get("target") if a.get("target") in POWER else ""
                     if a["type"] == "browser":
                         b = a.get("target") or "chrome"
                         shown["target"] = b if b in BROWSERS else "chrome"
@@ -606,6 +608,10 @@ def run_action(a, app):
         app.winmixer.open(a.get("target") or "settings")
     elif t == "nowplaying":
         raise ValueError("The now playing card opens on the phone: tap the button there.")
+    elif t == "power":
+        raise ValueError("Power buttons work from the phone, where they ask you first.")
+    elif t in ("status", "speedtest", "screen"):
+        raise ValueError("This one opens on the phone: tap the button there.")
     else:
         raise ValueError("Unknown button type: " + t)
 
@@ -1401,6 +1407,32 @@ class Programs:
             return {"message": "%s stays open." % label}
         return {"message": "Closing %s. If it won't close, hold the X to force it." % label}
 
+    def close_at(self, mon, fx, fy):
+        """The window under a tap on the mirrored screen: close it like its X (e.g. a popup)."""
+        if not WIN:
+            raise ValueError("This works on Windows only.")
+        ms = monitors()
+        m = ms[max(0, min(int(mon), len(ms) - 1))]
+        old = _DpiContext(ctypes.c_void_p(-4))
+        try:
+            pt = W.POINT(m["x"] + int(float(fx) * m["w"]), m["y"] + int(float(fy) * m["h"]))
+            h = _fn(user32.WindowFromPoint, W.HWND, W.POINT)(pt)
+        finally:
+            if old:
+                _DpiContext(old)
+        h = _RootOwner(h, 2) if h else None  # GA_ROOT: the whole window, not a button inside it
+        if not h or window_class(h) in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+            raise ValueError("There is no window there, only the desktop or the taskbar.")
+        pid = window_pid(h)
+        name = os.path.basename((process_path(pid) or "").lower())
+        if pid == os.getpid() or (name in PROTECTED and window_class(h) != "CabinetWClass"):
+            raise ValueError("That is part of Windows, so PhoneDeck won't close it.")
+        label = window_title(h) or "That window"
+        if len(label) > 40:
+            label = label[:38] + "..."
+        _Post(h, 0x0010, 0, 0)  # WM_CLOSE, like its X
+        return self.after_close([(h, pid, label)], label)
+
     def answer(self, aid, button):
         """The phone picked one of the question's buttons: press it on the PC."""
         a = self.asks.pop(aid, None)
@@ -1754,6 +1786,204 @@ def screenshot():
 BROWSERS = {"chrome": ("chrome.exe", "Chrome"), "msedge": ("msedge.exe", "Edge"),
             "brave": ("brave.exe", "Brave")}
 # Only these keys can be sent from the remote, and only to the browser.
+# ------------------------------------------------------------ screen mirror
+
+if WIN:
+    gdiplus = ctypes.WinDLL("gdiplus")
+    ole32 = ctypes.WinDLL("ole32")
+
+    class _GUIDB(ctypes.Structure):
+        _fields_ = [("b", ctypes.c_ubyte * 16)]
+
+    def _guid(text):
+        import uuid
+        g = _GUIDB()
+        ctypes.memmove(g.b, uuid.UUID(text).bytes_le, 16)
+        return g
+
+    class _EncParam(ctypes.Structure):
+        _fields_ = [("Guid", _GUIDB), ("NumberOfValues", ctypes.c_ulong), ("Type", ctypes.c_ulong),
+                    ("Value", ctypes.c_void_p)]
+
+    class _EncParams(ctypes.Structure):
+        _fields_ = [("Count", ctypes.c_uint), ("Parameter", _EncParam * 1)]
+
+    class _GdipStart(ctypes.Structure):
+        _fields_ = [("GdiplusVersion", ctypes.c_uint32), ("DebugEventCallback", ctypes.c_void_p),
+                    ("SuppressBackgroundThread", W.BOOL), ("SuppressExternalCodecs", W.BOOL)]
+
+    class _CursorInfo(ctypes.Structure):
+        _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD), ("hCursor", W.HANDLE), ("pt", W.POINT)]
+
+    class _IconInfo(ctypes.Structure):
+        _fields_ = [("fIcon", W.BOOL), ("xHotspot", W.DWORD), ("yHotspot", W.DWORD),
+                    ("hbmMask", W.HBITMAP), ("hbmColor", W.HBITMAP)]
+
+    MONITORENUMPROC = ctypes.WINFUNCTYPE(W.BOOL, W.HMONITOR, W.HDC, ctypes.POINTER(W.RECT), W.LPARAM)
+    _EnumMonitors = _fn(user32.EnumDisplayMonitors, W.BOOL, W.HDC, ctypes.c_void_p, MONITORENUMPROC,
+                        W.LPARAM)
+    _Stretch = _fn(gdi32.StretchBlt, W.BOOL, W.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                   ctypes.c_int, W.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.DWORD)
+    _StretchMode = _fn(gdi32.SetStretchBltMode, ctypes.c_int, W.HDC, ctypes.c_int)
+    _BrushOrg = _fn(gdi32.SetBrushOrgEx, W.BOOL, W.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+    _GetCursorInfo = _fn(user32.GetCursorInfo, W.BOOL, ctypes.POINTER(_CursorInfo))
+    _GetIconInfo = _fn(user32.GetIconInfo, W.BOOL, W.HANDLE, ctypes.POINTER(_IconInfo))
+    _DrawIcon = _fn(user32.DrawIconEx, W.BOOL, W.HDC, ctypes.c_int, ctypes.c_int, W.HANDLE, ctypes.c_int,
+                    ctypes.c_int, W.UINT, W.HANDLE, W.UINT)
+    _SetCursorPos = _fn(user32.SetCursorPos, W.BOOL, ctypes.c_int, ctypes.c_int)
+    _StreamOnHGlobal = _fn(ole32.CreateStreamOnHGlobal, ctypes.c_long, W.HGLOBAL, W.BOOL,
+                           ctypes.POINTER(ctypes.c_void_p))
+    _HGlobalOf = _fn(ole32.GetHGlobalFromStream, ctypes.c_long, ctypes.c_void_p, ctypes.POINTER(W.HGLOBAL))
+    _GLockS = _fn(kernel32.GlobalLock, ctypes.c_void_p, W.HGLOBAL)
+    _GUnlockS = _fn(kernel32.GlobalUnlock, W.BOOL, W.HGLOBAL)
+    _Seek = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_longlong, ctypes.c_ulong,
+                               ctypes.POINTER(ctypes.c_ulonglong))
+    _Release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)
+    _GdipFromHBM = _fn(gdiplus.GdipCreateBitmapFromHBITMAP, ctypes.c_int, W.HBITMAP, W.HPALETTE,
+                       ctypes.POINTER(ctypes.c_void_p))
+    _GdipSave = _fn(gdiplus.GdipSaveImageToStream, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
+                    ctypes.POINTER(_GUIDB), ctypes.POINTER(_EncParams))
+    _GdipDispose = _fn(gdiplus.GdipDisposeImage, ctypes.c_int, ctypes.c_void_p)
+    _GdipStartup = _fn(gdiplus.GdiplusStartup, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t),
+                       ctypes.POINTER(_GdipStart), ctypes.c_void_p)
+    _JPEG = _guid("557CF401-1A04-11D3-9A73-0000F81EF32E")
+    _QUALITY = _guid("1D5BE4B5-FA4A-452D-9CDD-5DB35105E7EB")
+    _gdip = {"token": None, "lock": threading.Lock()}
+
+    def _gdip_on():
+        with _gdip["lock"]:
+            if _gdip["token"] is None:
+                t, inp = ctypes.c_size_t(), _GdipStart(1, None, False, False)
+                if _GdipStartup(ctypes.byref(t), ctypes.byref(inp), None) != 0:
+                    raise OSError("Windows' picture encoder did not start.")
+                _gdip["token"] = t
+
+    def monitors():
+        """The PC's screens, left to right: [{x, y, w, h, primary}] in real pixels."""
+        old = _DpiContext(ctypes.c_void_p(-4))
+        try:
+            out = []
+
+            def each(hm, hdc, rect, _):
+                info = MONITORINFO()
+                info.cbSize = ctypes.sizeof(MONITORINFO)
+                _MonitorInfo(hm, ctypes.byref(info))
+                r = info.rcMonitor
+                out.append({"x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top,
+                            "primary": bool(info.dwFlags & 1)})
+                return True
+            cb = MONITORENUMPROC(each)
+            _EnumMonitors(None, None, cb, 0)
+            return sorted(out, key=lambda m: (m["x"], m["y"]))
+        finally:
+            if old:
+                _DpiContext(old)
+
+    def grab_jpeg(mon, width, quality=60):
+        """One frame of a screen, shrunk to `width` pixels across, as JPEG bytes (with the pointer)."""
+        _gdip_on()
+        old = _DpiContext(ctypes.c_void_p(-4))
+        try:
+            ms = monitors()
+            m = ms[max(0, min(int(mon), len(ms) - 1))]
+            x, y, w, h = m["x"], m["y"], m["w"], m["h"]
+            tw = max(160, min(int(width), w))
+            th = max(90, round(h * tw / w))
+            screen = _GetDC(None)
+            big, small = _MemDC(screen), _MemDC(screen)
+            bbig, bsmall = _NewBitmap(screen, w, h), _NewBitmap(screen, tw, th)
+            bmp, stream = ctypes.c_void_p(), ctypes.c_void_p()
+            try:
+                o1 = _Select(big, bbig)
+                _BitBlt(big, 0, 0, w, h, screen, x, y, 0x40CC0020)
+                ci = _CursorInfo()
+                ci.cbSize = ctypes.sizeof(_CursorInfo)
+                if _GetCursorInfo(ctypes.byref(ci)) and ci.flags & 1 and \
+                        x <= ci.pt.x < x + w and y <= ci.pt.y < y + h:
+                    ii = _IconInfo()
+                    hx = hy = 0
+                    if _GetIconInfo(ci.hCursor, ctypes.byref(ii)):
+                        hx, hy = ii.xHotspot, ii.yHotspot
+                        for b in (ii.hbmMask, ii.hbmColor):
+                            if b:
+                                _DeleteObject(b)
+                    _DrawIcon(big, ci.pt.x - x - hx, ci.pt.y - y - hy, ci.hCursor, 0, 0, 0, None, 3)
+                o2 = _Select(small, bsmall)
+                _StretchMode(small, 4)  # HALFTONE: smooth shrinking, small text stays readable
+                _BrushOrg(small, 0, 0, None)
+                _Stretch(small, 0, 0, tw, th, big, 0, 0, w, h, 0x00CC0020)
+                _Select(small, o2)
+                _Select(big, o1)
+                if _GdipFromHBM(bsmall, None, ctypes.byref(bmp)) != 0:
+                    raise OSError("Could not read the screen.")
+                if _StreamOnHGlobal(None, True, ctypes.byref(stream)) != 0:
+                    raise OSError("no memory")
+                q = ctypes.c_ulong(max(20, min(int(quality), 90)))
+                params = _EncParams(1)
+                params.Parameter[0] = _EncParam(_QUALITY, 1, 4, ctypes.cast(ctypes.byref(q), ctypes.c_void_p))
+                if _GdipSave(bmp, stream, ctypes.byref(_JPEG), ctypes.byref(params)) != 0:
+                    raise OSError("Could not encode the screen.")
+                vt = ctypes.cast(ctypes.cast(stream, ctypes.POINTER(ctypes.c_void_p))[0],
+                                 ctypes.POINTER(ctypes.c_void_p))
+                size = ctypes.c_ulonglong()
+                _Seek(vt[5])(stream, 0, 1, ctypes.byref(size))  # STREAM_SEEK_CUR: bytes written
+                hg = W.HGLOBAL()
+                _HGlobalOf(stream, ctypes.byref(hg))
+                ptr = _GLockS(hg)
+                try:
+                    data = ctypes.string_at(ptr, size.value)
+                finally:
+                    _GUnlockS(hg)
+                return data, {"w": w, "h": h, "count": len(ms)}
+            finally:
+                if bmp:
+                    _GdipDispose(bmp)
+                if stream:
+                    vt = ctypes.cast(ctypes.cast(stream, ctypes.POINTER(ctypes.c_void_p))[0],
+                                     ctypes.POINTER(ctypes.c_void_p))
+                    _Release(vt[2])(stream)
+                _DeleteObject(bbig)
+                _DeleteObject(bsmall)
+                _DeleteDC(big)
+                _DeleteDC(small)
+                _ReleaseDC(None, screen)
+        finally:
+            if old:
+                _DpiContext(old)
+
+    def click_screen(mon, fx, fy, how):
+        """A click at a spot of a screen, given as fractions (0..1) of its width and height."""
+        old = _DpiContext(ctypes.c_void_p(-4))
+        try:
+            ms = monitors()
+            m = ms[max(0, min(int(mon), len(ms) - 1))]
+            px = m["x"] + min(m["w"] - 1, max(0, int(float(fx) * m["w"])))
+            py = m["y"] + min(m["h"] - 1, max(0, int(float(fy) * m["h"])))
+            _SetCursorPos(px, py)
+        finally:
+            if old:
+                _DpiContext(old)
+        if how == "move":
+            return
+        down, up = (8, 16) if how == "right" else (2, 4)
+        for _ in range(2 if how == "double" else 1):
+            send_mouse(down)
+            send_mouse(up)
+            time.sleep(0.04)
+else:
+    def monitors():
+        return []
+
+    def grab_jpeg(mon, width, quality=60):
+        raise ValueError("Screen mirroring works on Windows only.")
+
+    def click_screen(mon, fx, fy, how):
+        raise ValueError("Screen mirroring works on Windows only.")
+
+
+SCREEN_KEYS = {"esc": "Esc", "enter": "Enter", "tab": "Tab", "alttab": "Alt+Tab", "space": "Space",
+               "win": "Win"}
+
 REMOTE_KEYS = {"back": "Alt+Left", "forward": "Alt+Right", "reload": "F5", "newtab": "Ctrl+T",
                "closetab": "Ctrl+W", "reopen": "Ctrl+Shift+T", "up": "Up", "down": "Down",
                "left": "Left", "right": "Right", "pgup": "PageUp", "pgdn": "PageDown",
@@ -1798,6 +2028,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       if ($q.i -ge $tabs.Count) { throw 'That tab was closed.' }
       $tabs[$q.i].GetCurrentPattern($SIP).Select()
       $r = @{ ok = $true }
+    } elseif ($q.op -eq 'url') {
+      # The address bar is the window's first text box; app windows (no address bar) give ''.
+      $isEdit = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Edit)
+      $e = $AE::FromHandle([IntPtr][long]$q.hwnd).FindFirst($Desc, $isEdit)
+      $v = ''; $o = $null
+      if ($e -and $e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$o)) { $v = $o.Current.Value }
+      $r = @{ url = "$v"; n = @(Get-Tabs $q.hwnd).Count }
     } else { throw 'Unknown request' }
   } catch { $strips = @{}; $r = @{ error = "$($_.Exception.Message)" } }
   [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress -Depth 6))
@@ -1983,6 +2220,250 @@ class Remote:
                 send_mouse(0x1000, data=dx)
         else:
             raise ValueError("Unknown mouse action")
+
+
+# ---------------------------------------- open on phone (a PC message, read on the phone)
+
+# Which phone app shows a page from these sites. The phone falls back to its browser.
+PHONE_APPS = [("instagram.com", "com.instagram.android", "Instagram"),
+              ("messenger.com", "com.facebook.orca", "Messenger"),
+              ("facebook.com", "com.facebook.katana", "Facebook"), ("whatsapp.com", "com.whatsapp", "WhatsApp"),
+              ("discord.com", "com.discord", "Discord"), ("viber.com", "com.viber.voip", "Viber")]
+# Desktop apps (no address bar), by words in their window title or program name.
+TITLE_APPS = [("instagram", "Instagram", "https://www.instagram.com/direct/inbox/", "com.instagram.android"),
+              ("messenger", "Messenger", "https://www.messenger.com/", "com.facebook.orca"),
+              ("facebook", "Facebook", "https://www.facebook.com/", "com.facebook.katana"),
+              ("whatsapp", "WhatsApp", "", "com.whatsapp"), ("discord", "Discord", "", "com.discord"),
+              ("viber", "Viber", "", "com.viber.voip")]
+
+
+def phone_target(url, title, exe):
+    """What the phone should open for a page or app that a click opened on the PC."""
+    if url:
+        if not re.match(r"^[a-z][a-z0-9+.\-]*://", url, re.I):
+            url = "https://" + url  # the address bar hides https://
+        nxt = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("next")
+        if "login" in url.lower() and nxt and nxt[0].startswith("http"):
+            url = nxt[0]  # the PC sent it to a login page first: the phone wants the message itself
+        m = re.match(r"https?://(?:www\.)?facebook\.com/messages/t/([^/?#]+)", url, re.I)
+        if m:  # the Messenger app opens chats by their messenger.com address
+            url = "https://www.messenger.com/t/" + m[1]
+        host = (urllib.parse.urlsplit(url).hostname or "").lower()
+        site = next((a for a in PHONE_APPS if host == a[0] or host.endswith("." + a[0])), None)
+        if site:
+            return {"url": url, "app": site[1], "deep": True, "name": site[2]}
+        name = re.sub(r" [-\u2013\u2014] (Google Chrome|Microsoft\u200b? Edge|Brave)$", "", title or "")
+        return {"url": url, "app": "", "deep": False, "name": name or host}
+    words = (title + " " + os.path.basename(exe or "")).lower()
+    for word, name, link, pkg in TITLE_APPS:
+        if word in words:
+            return {"url": link, "app": pkg, "deep": False, "name": name}
+    return None
+
+
+def to_phone(app, mon, fx, fy):
+    """Click a message notification on the PC, see what it opened, put the PC back the way it was
+    (the game in front) and tell the phone what to open instead. A new tab it opened is closed."""
+    before = foreground()
+    browsers = {b: app.remote.windows(b) for b in BROWSERS}
+    counts = {}
+    hw = [h for ws in browsers.values() for h in ws]
+    if hw:
+        try:
+            counts = {w["id"]: len(w["tabs"] or []) for w in app.remote._ask({"op": "tabs", "hwnds": hw})["wins"]}
+        except (OSError, ValueError) as e:
+            log("Could not count the tabs:", e)
+    click_screen(mon, fx, fy, "left")
+    h, end = None, time.time() + 5
+    while time.time() < end and not h:
+        time.sleep(0.25)
+        f = foreground()
+        if f and f != before and window_pid(f) != os.getpid() and window_class(f) not in \
+                ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd") and \
+                os.path.basename((process_path(window_pid(f)) or "").lower()) not in PROTECTED:
+            h = f
+    if not h:
+        raise ValueError("Nothing opened on the PC. Tap the message itself while it shows.")
+    exe = process_path(window_pid(h)) or ""
+    is_browser = any(exe.lower().endswith("\\" + e) for e, _ in BROWSERS.values())
+    url, n, seen, end = "", 0, None, time.time() + 4
+    while is_browser and time.time() < end:  # wait for the page's address to settle
+        time.sleep(0.4)
+        try:
+            r = app.remote._ask({"op": "url", "hwnd": h})
+        except (OSError, ValueError):
+            continue
+        u, n = r.get("url") or "", int(r.get("n") or 0)
+        if u and u == seen:
+            url = u
+            break
+        seen = u
+    url = url or seen or ""
+    got = phone_target(url, window_title(h), exe)
+    closed = False
+    if url and n and n > counts.get(h, 0) and foreground() == h:
+        press_codes(parse_combo("Ctrl + W"))  # only a tab the click itself opened
+        closed = True
+    if before and before != h and ctypes.windll.user32.IsWindow(before):
+        time.sleep(0.1)
+        bring_front(before)
+    if not got:
+        raise ValueError("It opened %s on the PC, which the phone can't open." % (window_title(h) or "a window"))
+    got["closed"] = closed
+    return got
+
+
+def open_on_phone(app, url, pkg):
+    """Open a message in its app on the phone, through the USB cable. Only the known chat apps,
+    and only https addresses, so nothing else can be started on the phone this way."""
+    if pkg not in {a[1] for a in PHONE_APPS} | {a[3] for a in TITLE_APPS}:
+        raise ValueError("PhoneDeck only opens chat apps this way.")
+    if url and not re.fullmatch(r"https://[^\s'\"\\]+", url):  # it goes inside '...' on the phone
+        raise ValueError("That address can't be opened on the phone.")
+    usb = app.usb
+    if not usb.adb or not usb.ready:
+        raise ValueError("The phone isn't connected by USB right now.")
+    s = sorted(usb.ready)[0]
+    if url:  # one string, quoted, because the phone's shell reads it again
+        _, out = usb.run("-s", s, "shell", "am start -a android.intent.action.VIEW -d '%s' -p %s 2>&1" % (url, pkg))
+        if "Error" not in out:
+            return
+    _, comp = usb.run("-s", s, "shell", "cmd package resolve-activity --brief -c android.intent.category.LAUNCHER " + pkg)
+    comp = comp.strip().splitlines()[-1] if comp.strip() else ""
+    if "/" not in comp:
+        raise ValueError("That app isn't on the phone.")
+    _, out = usb.run("-s", s, "shell", "am start -n %s 2>&1" % comp)
+    if "Error" in out:
+        raise ValueError("The phone did not open the app.")
+
+
+# ------------------------------------------- message bubbles (Facebook and Instagram only)
+
+WPN_DB = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft/Windows/Notifications/wpndatabase.db"
+
+
+class Messages:
+    """Reads Facebook, Messenger and Instagram notifications from Windows' own notification list,
+    so the phone can show them as chat bubbles. Nothing is changed on the PC, and only these three
+    are read. Windows keeps notifications there even when it hides them during a game."""
+    KEEP = 6 * 3600
+
+    def __init__(self):
+        self.items = []         # newest last
+        self.dismissed = set()
+        self.last = None        # highest notification id seen
+        self.rev = 0
+        self.lock = threading.Lock()
+        if WIN and WPN_DB.is_file():
+            threading.Thread(target=self._run, daemon=True).start()
+
+    @staticmethod
+    def kind(handler, launch, attribution):
+        """Which of the three a notification is from, by the app or the website that sent it."""
+        where = (launch + " " + attribution).lower()
+        h = handler.lower()
+        for site, name in (("instagram", "Instagram"), ("messenger", "Messenger"), ("facebook", "Facebook")):
+            if site + ".com" in where or site in h:
+                return name
+        return None
+
+    def _read(self, first):
+        import sqlite3
+        import xml.etree.ElementTree as ET
+        db = sqlite3.connect("file:%s?mode=ro" % WPN_DB.as_posix(), uri=True, timeout=2)
+        try:
+            if self.last is None:  # start with the last half hour, so a fresh start shows recent ones
+                self.last = (db.execute("select max(Id) from Notification").fetchone()[0] or 0)
+                since = (time.time() + 11644473600 - 1800) * 1e7
+                rows = db.execute("select n.Id, h.PrimaryId, n.ArrivalTime, n.Payload from Notification n "
+                                  "join NotificationHandler h on h.RecordId = n.HandlerId "
+                                  "where n.Type = 'toast' and n.ArrivalTime > ?", (since,)).fetchall()
+            else:
+                rows = db.execute("select n.Id, h.PrimaryId, n.ArrivalTime, n.Payload from Notification n "
+                                  "join NotificationHandler h on h.RecordId = n.HandlerId "
+                                  "where n.Type = 'toast' and n.Id > ?", (self.last,)).fetchall()
+        finally:
+            db.close()
+        new = []
+        for nid, handler, when, payload in sorted(rows):
+            self.last = max(self.last, nid)
+            try:
+                x = ET.fromstring(payload if isinstance(payload, (bytes, str)) else bytes(payload))
+            except ET.ParseError:
+                continue
+            texts = [t for t in x.iter("text")]
+            attribution = " ".join(t.text or "" for t in texts if t.get("placement") == "attribution")
+            name = self.kind(handler or "", x.get("launch") or "", attribution)
+            if not name:
+                continue
+            lines = [(t.text or "").strip() for t in texts if not t.get("placement")]
+            lines = [l for l in lines if l]
+            if not lines:
+                continue
+            img = next((i.get("src") or "" for i in x.iter("image")
+                        if i.get("placement") == "appLogoOverride"), "")
+            new.append({"id": nid, "app": name, "from": lines[0], "text": "\n".join(lines[1:]),
+                        "at": int((when or 0) / 1e7 - 11644473600), "pic": self.picture(img)})
+        return new
+
+    @staticmethod
+    def picture(src):
+        """The sender's photo, which Chrome and Edge keep next to the notification."""
+        if not src.lower().startswith("file:///"):
+            return ""
+        p = Path(urllib.parse.unquote(src[8:]))
+        try:
+            if p.parent.name != "Notification Resources" or not p.is_file() or p.stat().st_size > 1_500_000:
+                return ""
+            data = p.read_bytes()
+        except OSError:
+            return ""
+        mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg" if data[:2] == b"\xff\xd8" else \
+            "image/webp" if data[8:12] == b"WEBP" else ""
+        return "data:%s;base64,%s" % (mime, base64.b64encode(data).decode()) if mime else ""
+
+    def _run(self):
+        first = True
+        while True:
+            try:
+                new = self._read(first)
+                first = False
+                with self.lock:
+                    cut = time.time() - self.KEEP
+                    self.items = [i for i in self.items + new if i["at"] > cut][-30:]
+                    if new:
+                        self.rev += 1
+            except Exception as e:  # the list is busy for a moment now and then
+                log("Messages:", e)
+            time.sleep(1.5)
+
+    def list(self):
+        with self.lock:
+            return [dict(i, url=self.link(i)[0], pkg=self.link(i)[1]) for i in self.items
+                    if i["id"] not in self.dismissed]
+
+    @staticmethod
+    def link(i):
+        """Where it opens on the phone: chats in Messenger or Instagram's inbox, others in the app."""
+        chat = re.search(r"messag|μήνυμ|sent you|σου έστειλε", i["from"] + " " + i["text"], re.I)
+        if i["app"] == "Instagram":
+            return ("https://www.instagram.com/direct/inbox/" if chat or not i["text"] else
+                    "https://www.instagram.com/"), "com.instagram.android"
+        if i["app"] == "Messenger" or chat:
+            return "https://www.messenger.com/", "com.facebook.orca"
+        return "https://www.facebook.com/notifications", "com.facebook.katana"
+
+    def dismiss(self, mid):
+        with self.lock:
+            if mid == "all":
+                self.dismissed |= {i["id"] for i in self.items}
+            else:
+                self.dismissed.add(int(mid))
+            self.rev += 1
+
+    def get(self, mid):
+        with self.lock:
+            return next((i for i in self.items if i["id"] == int(mid)), None)
 
 
 # ------------------------------------------------- now playing (media card)
@@ -2222,6 +2703,359 @@ class Media:
 MIXERS = {"settings": ("ms-settings:apps-volume", "systemsettings.exe"), "classic": ("sndvol.exe", "sndvol.exe")}
 
 
+# ------------------------------------------------------------ power
+
+POWER = {"lock": ("Lock", "Locked the PC."), "sleep": ("Sleep", "The PC is going to sleep."),
+         "restart": ("Restart", "Restarting the PC."), "shutdown": ("Shut down", "Shutting down the PC."),
+         "signout": ("Sign out", "Signing out.")}
+
+
+def power(op):
+    """Lock, sleep, restart, shut down or sign out. Programs with unsaved work may still ask."""
+    if op not in POWER:
+        raise ValueError("Unknown power action")
+    if not WIN:
+        log("(not Windows) power", op)
+        return POWER[op][1]
+    if op == "lock":
+        if not user32.LockWorkStation():
+            raise OSError("Windows did not lock.")
+        return POWER[op][1]
+
+    def later():  # after the phone got its answer
+        time.sleep(1.5)
+        if op == "sleep":
+            ctypes.WinDLL("powrprof").SetSuspendState(False, False, False)
+        else:
+            subprocess.Popen(["shutdown.exe", {"restart": "/r", "shutdown": "/s", "signout": "/l"}[op]]
+                             + ([] if op == "signout" else ["/t", "0"]), creationflags=NO_WINDOW)
+    threading.Thread(target=later, daemon=True).start()
+    return POWER[op][1]
+
+
+# ------------------------------------------------------------ PC status
+
+if WIN:
+    pdh = ctypes.WinDLL("pdh")
+
+    class _PdhVal(ctypes.Structure):
+        _fields_ = [("CStatus", W.DWORD), ("pad", W.DWORD), ("v", ctypes.c_double)]
+
+    class _PdhItem(ctypes.Structure):
+        _fields_ = [("name", ctypes.c_wchar_p), ("val", _PdhVal)]
+
+    class _MemStatus(ctypes.Structure):
+        _fields_ = [("dwLength", W.DWORD), ("dwMemoryLoad", W.DWORD), ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+    _PdhOpen = _fn(pdh.PdhOpenQueryW, ctypes.c_long, W.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p))
+    _PdhAdd = _fn(pdh.PdhAddEnglishCounterW, ctypes.c_long, ctypes.c_void_p, W.LPCWSTR, ctypes.c_size_t,
+                  ctypes.POINTER(ctypes.c_void_p))
+    _PdhCollect = _fn(pdh.PdhCollectQueryData, ctypes.c_long, ctypes.c_void_p)
+    _PdhArray = _fn(pdh.PdhGetFormattedCounterArrayW, ctypes.c_long, ctypes.c_void_p, W.DWORD,
+                    ctypes.POINTER(W.DWORD), ctypes.POINTER(W.DWORD), ctypes.c_void_p)
+    _MemInfo = _fn(ctypes.windll.kernel32.GlobalMemoryStatusEx, W.BOOL, ctypes.POINTER(_MemStatus))
+    _Ticks = _fn(ctypes.windll.kernel32.GetTickCount64, ctypes.c_ulonglong)
+
+
+class Status:
+    """CPU, memory, graphics card, disk and network, read about once a second while a phone shows them."""
+
+    COUNTERS = {"cpu": r"\Processor Information(*)\% Processor Utility",
+                "perf": r"\Processor Information(_Total)\% Processor Performance",
+                "idle": r"\PhysicalDisk(_Total)\% Idle Time",
+                "dread": r"\PhysicalDisk(_Total)\Disk Read Bytes/sec",
+                "dwrite": r"\PhysicalDisk(_Total)\Disk Write Bytes/sec",
+                "down": r"\Network Interface(*)\Bytes Received/sec",
+                "up": r"\Network Interface(*)\Bytes Sent/sec",
+                "gpu": r"\GPU Engine(*)\Utilization Percentage",
+                "pcpu": r"\Process(*)\% Processor Time",
+                "pmem": r"\Process(*)\Working Set - Private"}
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.snap = None
+        self.wanted_until = 0
+        self.wake = threading.Event()
+        self.smi = shutil.which("nvidia-smi")
+        self.cores = os.cpu_count() or 1
+        self.name, self.base_mhz = "", 0
+        if WIN:
+            try:
+                import winreg
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                    self.name = winreg.QueryValueEx(k, "ProcessorNameString")[0].strip()
+                    self.base_mhz = int(winreg.QueryValueEx(k, "~MHz")[0])
+            except OSError:
+                pass
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def get(self):
+        self.wanted_until = time.time() + 8
+        self.wake.set()
+        end = time.time() + 3
+        while self.snap is None and time.time() < end:
+            time.sleep(0.1)
+        if self.snap is None:
+            raise OSError("Could not read the PC's status yet. Try again.")
+        return self.snap
+
+    @staticmethod
+    def _array(c):
+        size, count = W.DWORD(0), W.DWORD(0)
+        _PdhArray(c, 0x8200, ctypes.byref(size), ctypes.byref(count), None)  # DOUBLE | NOCAP100
+        if not size.value:
+            return {}
+        buf = ctypes.create_string_buffer(size.value)
+        if _PdhArray(c, 0x8200, ctypes.byref(size), ctypes.byref(count), buf) != 0:
+            return {}
+        items = ctypes.cast(buf, ctypes.POINTER(_PdhItem))
+        return {items[i].name: items[i].val.v for i in range(count.value) if items[i].val.CStatus in (0, 1)}
+
+    def _gpu_smi(self):
+        try:
+            out = subprocess.run([self.smi, "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,"
+                                  "memory.total,power.draw,fan.speed,clocks.gr", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW).stdout
+            f = [x.strip() for x in out.splitlines()[0].split(",")]
+            num = lambda x: float(x) if re.match(r"^[\d.]+$", x) else None
+            return {"name": f[0], "temp": num(f[1]), "pct": num(f[2]), "mem_used": num(f[3]),
+                    "mem_total": num(f[4]), "power": num(f[5]), "fan": num(f[6]), "mhz": num(f[7])}
+        except (OSError, IndexError, subprocess.SubprocessError):
+            return None
+
+    def _run(self):
+        if not WIN:
+            return
+        q, cs = None, {}
+        tick = 0
+        while True:
+            if time.time() > self.wanted_until:
+                self.snap = None
+                self.wake.wait(30)
+                self.wake.clear()
+                continue
+            try:
+                if q is None:
+                    q = ctypes.c_void_p()
+                    _PdhOpen(None, 0, ctypes.byref(q))
+                    for k, path in self.COUNTERS.items():
+                        c = ctypes.c_void_p()
+                        if _PdhAdd(q, path, 0, ctypes.byref(c)) == 0:
+                            cs[k] = c
+                    _PdhCollect(q)
+                    time.sleep(1)
+                _PdhCollect(q)
+                v = {k: self._array(c) for k, c in cs.items()}
+                snap = self._build(v, tick % 2 == 0 or not self.snap)
+                self.snap = snap
+            except Exception as e:  # keep going; a missing counter must not stop the others
+                log("PC status:", e)
+            tick += 1
+            time.sleep(1)
+
+    def _build(self, v, slow):
+        cpu = v.get("cpu", {})
+        cores = sorted(((k, x) for k, x in cpu.items() if "," in k and not k.endswith("_Total")),
+                       key=lambda kv: [int(n) for n in kv[0].split(",")])
+        perf = next(iter(v.get("perf", {}).values()), 0)
+        m = _MemStatus()
+        m.dwLength = ctypes.sizeof(_MemStatus)
+        _MemInfo(ctypes.byref(m))
+        eng = {}
+        for k, x in v.get("gpu", {}).items():
+            t = re.search(r"engtype_(\w+)", k)
+            if t:
+                eng[t[1]] = eng.get(t[1], 0) + x
+        old = self.snap or {}
+        gpu = self._gpu_smi() if (slow and self.smi) else old.get("gpu")
+        if gpu is None:
+            gpu = {"name": "", "pct": None}
+        gpu = dict(gpu, pct=min(100.0, max(eng.values()))) if eng else gpu
+        nets = [(k, v.get("down", {}).get(k, 0), v.get("up", {}).get(k, 0)) for k in v.get("down", {})]
+        if slow:
+            procs = {}
+            for k, x in v.get("pcpu", {}).items():
+                n = k.split("#")[0]
+                if n not in ("_Total", "Idle"):
+                    pr = procs.setdefault(n, [0.0, 0.0])
+                    pr[0] += x / self.cores
+                    pr[1] += v.get("pmem", {}).get(k, 0)
+            top = sorted(procs.items(), key=lambda kv: -kv[1][0])[:6]
+            procs = [{"name": n, "cpu": round(a, 1), "mem": round(b)} for n, (a, b) in top]
+            drives = []
+            for i in range(26):
+                d = "%s:\\" % chr(65 + i)
+                if ctypes.windll.kernel32.GetLogicalDrives() >> i & 1 and ctypes.windll.kernel32.GetDriveTypeW(d) == 3:
+                    try:
+                        u = shutil.disk_usage(d)
+                        drives.append({"name": d[:2], "used": u.used, "total": u.total})
+                    except OSError:
+                        pass
+        else:
+            procs, drives = old.get("procs", []), old.get("drives", [])
+        return {"cpu": {"pct": round(cpu.get("_Total", 0), 1), "name": self.name,
+                        "mhz": round(self.base_mhz * perf / 100) if self.base_mhz else None,
+                        "cores": [round(min(100, x)) for _, x in cores]},
+                "mem": {"used": m.ullTotalPhys - m.ullAvailPhys, "total": m.ullTotalPhys},
+                "gpu": gpu,
+                "disk": {"pct": round(max(0, 100 - next(iter(v.get("idle", {}).values()), 100)), 1),
+                         "read": next(iter(v.get("dread", {}).values()), 0),
+                         "write": next(iter(v.get("dwrite", {}).values()), 0)},
+                "drives": drives,
+                "net": {"down": sum(n[1] for n in nets), "up": sum(n[2] for n in nets),
+                        "adapters": [{"name": n[0], "down": n[1], "up": n[2]} for n in
+                                     sorted(nets, key=lambda n: -(n[1] + n[2]))][:3]},
+                "procs": procs, "uptime": _Ticks() // 1000, "at": time.time()}
+
+
+# ------------------------------------------------------------ speed test
+
+class SpeedTest:
+    """Measures the PC's internet with Cloudflare's free speed test server."""
+
+    HOST = "speed.cloudflare.com"
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.s = {"phase": "idle"}
+        self.last = None
+        self.wait = 0
+
+    def state(self):
+        with self.lock:
+            return dict(self.s, last=self.last)
+
+    def start(self):
+        with self.lock:
+            if self.s["phase"] in ("ping", "down", "up"):
+                return
+            self.s = {"phase": "ping", "progress": 0, "live": 0}
+            self.wait = 0
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _set(self, **kw):
+        with self.lock:
+            self.s.update(kw)
+
+    def _conn(self):
+        import http.client
+        return http.client.HTTPSConnection(self.HOST, timeout=10)
+
+    def _run(self):
+        try:
+            res = {}
+            c = self._conn()
+            try:
+                c.request("GET", "/meta", headers={"User-Agent": "PhoneDeck",
+                                                   "Referer": "https://speed.cloudflare.com/"})
+                meta = json.loads(c.getresponse().read() or b"{}")
+                colo = meta.get("colo") if isinstance(meta.get("colo"), dict) else {}
+                res.update(isp=meta.get("asOrganization") or "",
+                           server="%s (%s)" % (colo.get("city"), colo.get("iata")) if colo.get("city") else "")
+            except (OSError, ValueError):
+                c.close()
+                c = self._conn()
+            pings = []
+            for i in range(10):
+                t = time.perf_counter()
+                c.request("GET", "/__down?bytes=0", headers={"User-Agent": "PhoneDeck"})
+                c.getresponse().read()
+                if i:  # the first one also sets up the connection
+                    pings.append((time.perf_counter() - t) * 1000)
+                self._set(progress=i / 10)
+            c.close()
+            pings.sort()
+            res["ping"] = round(pings[len(pings) // 2], 1)
+            res["jitter"] = round(sum(abs(a - b) for a, b in zip(pings, pings[1:])) / max(1, len(pings) - 1), 1)
+            self._set(**res)
+            res["down"] = self._measure("down", 7)
+            self._set(down=res["down"])
+            res["up"] = self._measure("up", 6)
+            res["at"] = time.time()
+            with self.lock:
+                self.s.update(res, phase="done", progress=1, live=0)
+                self.last = dict(res)
+        except Exception as e:
+            log("Speed test:", e)
+            if self.wait:
+                self._set(phase="error", error="Cloudflare's speed test asks for a break after many tests in a row. "
+                                               "Try again in about %d minutes." % max(1, round(self.wait / 60)))
+            else:
+                self._set(phase="error", error="Could not reach the speed test server. Is the PC online?")
+
+    def _measure(self, way, seconds):
+        """Four connections at once for a few seconds; the first second is left out (warming up)."""
+        self._set(phase=way, progress=0, live=0)
+        got, lock, stop = [0], threading.Lock(), threading.Event()
+        start = time.time()
+
+        def worker():
+            while not stop.is_set():
+                c = self._conn()
+                try:
+                    if way == "down":
+                        c.request("GET", "/__down?bytes=25000000", headers={"User-Agent": "PhoneDeck"})
+                        r = c.getresponse()
+                        if r.status == 429:  # the server wants a break between tests
+                            self.wait = int(r.getheader("Retry-After") or 600)
+                            stop.set()
+                            return
+                        if r.status != 200:
+                            raise OSError("server said %s" % r.status)
+                        while not stop.is_set():
+                            b = r.read(65536)
+                            if not b:
+                                break
+                            with lock:
+                                got[0] += len(b)
+                    else:
+                        size, chunk = 25_000_000, b"\0" * 65536
+                        c.putrequest("POST", "/__up")
+                        c.putheader("Content-Type", "application/octet-stream")
+                        c.putheader("Content-Length", str(size))
+                        c.putheader("User-Agent", "PhoneDeck")
+                        c.endheaders()
+                        sent = 0
+                        while sent < size and not stop.is_set():
+                            n = min(len(chunk), size - sent)
+                            c.send(chunk[:n])
+                            sent += n
+                            with lock:
+                                got[0] += n
+                        if not stop.is_set():
+                            c.getresponse().read()
+                except OSError:
+                    if not stop.is_set():
+                        time.sleep(0.3)
+                finally:
+                    c.close()
+        threads = [threading.Thread(target=worker, daemon=True) for _ in range(4)]
+        for t in threads:
+            t.start()
+        marks, warm = [], None
+        while time.time() - start < seconds and not stop.is_set():
+            time.sleep(0.25)
+            now = time.time()
+            with lock:
+                total = got[0]
+            marks.append((now, total))
+            if warm is None and now - start >= 1:
+                warm = (now, total)
+            old = next((m for m in marks if now - m[0] <= 1.0), marks[0])
+            live = (total - old[1]) * 8 / max(0.25, now - old[0]) / 1e6
+            self._set(live=round(live, 1), progress=min(1, (now - start) / seconds))
+        stop.set()
+        if self.wait:
+            raise OSError("rate limited")
+        end = marks[-1]
+        if not warm or end[1] <= warm[1]:
+            raise OSError("no data moved")
+        return round((end[1] - warm[1]) * 8 / (end[0] - warm[0]) / 1e6, 1)
+
+
 class WinMixer:
     def __init__(self):
         self.opened = None
@@ -2370,6 +3204,9 @@ class App:
         self.remote = Remote()
         self.media = Media()
         self.winmixer = WinMixer()
+        self.status = Status()
+        self.speed = SpeedTest()
+        self.messages = Messages()
         self.phone_seen = 0
 
 
@@ -2416,7 +3253,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.app.programs.wanted_until = now + 6
             return self.reply(200, {"rev": self.app.store.cfg["rev"], "obs": self.app.obs.state,
                                     "sounds": len(self.app.sounds.playing),
-                                    "open": self.app.programs.open})
+                                    "open": self.app.programs.open, "msgs": self.app.messages.rev})
         if path == "/api/config":
             if not self.is_editor():
                 return self.reply(401, {"error": "Open the editor from the PhoneDeck window"})
@@ -2496,6 +3333,60 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {"ok": True})
                 app.media.do(op, req, prefer)
                 return self.reply(200, {"ok": True})
+            if path in ("/api/power", "/api/status", "/api/speedtest", "/api/screen"):
+                kind = path[5:]
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] != kind:
+                    raise ValueError("That button changed. Reload the page.")
+                a, op = k["action"], req.get("op")
+                if kind == "power":
+                    if req.get("confirm") is not True:  # the phone asks first; nothing happens without it
+                        raise ValueError("Confirm on the phone first.")
+                    return self.reply(200, {"message": power(a.get("target") or "")})
+                if kind == "status":
+                    return self.reply(200, app.status.get())
+                if kind == "speedtest":
+                    if op == "start":
+                        app.speed.start()
+                    return self.reply(200, app.speed.state())
+                if op == "monitors":
+                    return self.reply(200, {"monitors": monitors()})
+                if op == "frame":
+                    data, _ = grab_jpeg(req.get("mon") or 0, req.get("w") or 1280, req.get("q") or 60)
+                    return self.reply(200, data, "image/jpeg", "no-store")
+                if op == "click":
+                    how = req.get("how") if req.get("how") in ("left", "right", "double", "move") else "left"
+                    click_screen(req.get("mon") or 0, req["x"], req["y"], how)
+                    return self.reply(200, {"ok": True})
+                if op == "key":
+                    combo = SCREEN_KEYS.get(req.get("key"))
+                    if not combo:
+                        raise ValueError("Unknown key")
+                    press_codes(parse_combo(combo))
+                    return self.reply(200, {"ok": True})
+                if op == "closeat":
+                    return self.reply(200, app.programs.close_at(req.get("mon") or 0, req["x"], req["y"]))
+                if op == "tophone":
+                    return self.reply(200, to_phone(app, req.get("mon") or 0, req["x"], req["y"]))
+                if op == "phoneapp":
+                    open_on_phone(app, req.get("url") or "", req.get("app") or "")
+                    return self.reply(200, {"ok": True})
+                if op == "scroll":
+                    send_mouse(0x800, data=max(-1200, min(1200, int(req.get("d") or 0))))
+                    return self.reply(200, {"ok": True})
+                raise ValueError("Unknown screen action")
+            if path == "/api/messages":  # message bubbles; POST, so other websites can't read them
+                op = req.get("op")
+                if op == "dismiss":
+                    app.messages.dismiss(req.get("id"))
+                elif op == "open":
+                    m = app.messages.get(req.get("id"))
+                    if not m:
+                        raise ValueError("That message is gone.")
+                    url, pkg = app.messages.link(m)
+                    open_on_phone(app, url, pkg)
+                    app.messages.dismiss(m["id"])
+                return self.reply(200, {"items": app.messages.list(), "rev": app.messages.rev})
             if path == "/api/mixer":  # only works while a volume mixer button exists
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "mixer":

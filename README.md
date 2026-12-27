@@ -90,6 +90,46 @@ the classic one, or none: you choose in the editor) and a mixer screen on the ph
 all sound, then one per program that plays sound (Chrome, Spotify, Discord, games...), each with its
 icon and a mute button. **Close** on the phone also closes the Windows mixer, if PhoneDeck opened it.
 
+## See the PC screen on the phone
+
+Add a button with **See the PC screen**. Tap it on the phone to see one of your screens live (pick
+Screen 1, 2 or 3 at the top). Pinch to zoom in on small text.
+
+- **Watch**: only look, e.g. a walkthrough video on your second screen while you play.
+- **Tap to click**: your taps click on the PC, hold for a right click, swipe to scroll. Esc,
+  Enter and Alt+Tab buttons are there too.
+- **Close a window**: tap a window, like a popup that came up while you play, and it closes as
+  if you clicked its X. If it asks "Save changes?", the phone shows the question.
+- **To phone**: tap a message that popped up on the PC (Facebook, Messenger, Instagram,
+  WhatsApp, Discord, Viber, or any web page). The PC opens it, PhoneDeck notes where it leads,
+  closes the browser tab that opened (only a new one) and puts your game back in front. Then the
+  phone offers to open it in its own app, through the USB cable, or in the phone's browser.
+- **Sharp / Fast**: sharper picture, or more pictures per second. **Hide bar** gives the whole
+  phone screen to the picture; tap ☰ to bring the bar back.
+
+There is no sound: the sound stays on the PC. Clicking on another screen moves the PC's focus
+there, so a full-screen game may minimise.
+
+## Message bubbles (Facebook, Messenger, Instagram)
+
+When a Facebook, Messenger or Instagram message reaches the PC (as a Windows notification, from
+Chrome, Edge or their apps), the phone shows it as a chat bubble: a round head with the sender's
+photo and a short preview. Tap the head to read the messages, then **Open in Messenger /
+Instagram** to continue on the phone in its app (through the USB cable), or ✕ to dismiss.
+Nothing else is read: other apps' notifications are ignored. This works during games too,
+because Windows keeps the notifications even when it hides them.
+
+## PC status, speed test, power
+
+- **PC status**: the button shows CPU, memory and graphics card temperature. Tap it for details
+  on the phone: each processor core, memory, graphics card (use, temperature, video memory,
+  power), network speed, disks and the busiest programs. Windows doesn't share the
+  processor's temperature without extra software, so that one isn't shown.
+- **Speed test**: tap it to measure the PC's internet (ping, download, upload) with
+  Cloudflare's free speed test server. The button then shows the last result.
+- **Lock, Sleep, Restart, Shut down, Sign out**: the phone always asks "Are you sure?" first.
+  Programs with unsaved work may still ask on the PC.
+
 ## Screenshots
 
 Add a button with **Screenshot (screen under the mouse)**. It takes a picture of the whole monitor
