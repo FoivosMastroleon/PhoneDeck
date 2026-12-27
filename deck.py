@@ -2395,6 +2395,216 @@ def open_on_phone(app, url, pkg):
         raise ValueError("The phone did not open the app.")
 
 
+# ------------------------------------------- the phone as the PC's microphone
+# The phone sends its microphone as sound over the cable. PhoneDeck plays it into VB-CABLE's
+# "CABLE Input", and Windows apps hear it from "CABLE Output", a microphone. The speakers are
+# not touched, so the PC's sound keeps playing from them.
+
+MIC_PS = r"""
+$ErrorActionPreference = 'Stop'
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int EnumAudioEndpoints(int flow, int state, out IMMDeviceCollection c); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
+[ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceCollection { int GetCount(out int n); int Item(int i, out IMMDevice d); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid i, int c, IntPtr p, out IntPtr o); int OpenPropertyStore(int a, out IPropertyStore s); int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id); }
+[ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPropertyStore { int GetCount(out int c); int GetAt(int i, out PKey k); int GetValue(ref PKey k, out PVar v); }
+[StructLayout(LayoutKind.Sequential)] public struct PKey { public Guid fmtid; public int pid; }
+[StructLayout(LayoutKind.Sequential)] public struct PVar { public short vt; short a, b, c; public IntPtr p; IntPtr q; }
+[ComImport, Guid("f8679f50-850a-41cf-9c72-430f290290c8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IPolicyConfig { int a(); int b(); int c(); int d(); int e(); int f(); int g(); int h(); int i(); int j();
+  int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDE {}
+[ComImport, Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")] class PolicyClient {}
+public static class Mics {
+  static string Name(IMMDevice d) { IPropertyStore s; d.OpenPropertyStore(0, out s); var k = new PKey { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 }; PVar v; s.GetValue(ref k, out v); return v.p == IntPtr.Zero ? "" : Marshal.PtrToStringUni(v.p); }
+  public static string Default(int role) { var e = (IMMDeviceEnumerator)new MMDE(); IMMDevice d; if (e.GetDefaultAudioEndpoint(1, role, out d) != 0) return ""; string id; d.GetId(out id); return id; }
+  public static string Find(string start) { var e = (IMMDeviceEnumerator)new MMDE(); IMMDeviceCollection c; e.EnumAudioEndpoints(1, 1, out c); int n; c.GetCount(out n);
+    for (int i = 0; i < n; i++) { IMMDevice d; c.Item(i, out d); if (Name(d).StartsWith(start)) { string id; d.GetId(out id); return id; } } return ""; }
+  public static void Set(string id, int role) { int hr = ((IPolicyConfig)new PolicyClient()).SetDefaultEndpoint(id, role); if (hr != 0) throw new Exception("Windows did not change the microphone (" + hr + ")"); }
+}
+'@
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  try {
+    $q = ConvertFrom-Json $line
+    $r = @{ ok = $true }
+    if ($q.op -eq 'get') { $r = @{ cable = [Mics]::Find('CABLE Output'); main = [Mics]::Default(0); calls = [Mics]::Default(2) } }
+    elseif ($q.op -eq 'set') { foreach ($role in $q.roles) { [Mics]::Set([string]$q.id, [int]$role) } }
+  } catch { $r = @{ error = "$($_.Exception.Message)" } }
+  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress))
+}
+"""
+
+
+class _WaveFmt(ctypes.Structure):
+    _fields_ = [("tag", ctypes.c_ushort), ("ch", ctypes.c_ushort), ("rate", ctypes.c_uint32), ("bps", ctypes.c_uint32),
+                ("align", ctypes.c_ushort), ("bits", ctypes.c_ushort), ("extra", ctypes.c_ushort)]
+
+
+class _WaveHdr(ctypes.Structure):
+    _fields_ = [("data", ctypes.c_void_p), ("size", ctypes.c_uint32), ("rec", ctypes.c_uint32), ("user", ctypes.c_size_t),
+                ("flags", ctypes.c_uint32), ("loops", ctypes.c_uint32), ("next", ctypes.c_void_p), ("res", ctypes.c_size_t)]
+
+
+class _WaveCaps(ctypes.Structure):
+    _fields_ = [("mid", ctypes.c_ushort), ("pid", ctypes.c_ushort), ("ver", ctypes.c_uint), ("name", ctypes.c_wchar * 32),
+                ("formats", ctypes.c_uint32), ("ch", ctypes.c_ushort), ("res", ctypes.c_ushort), ("support", ctypes.c_uint32)]
+
+
+class PhoneMic:
+    """Plays the phone's microphone into VB-CABLE, and while it is on makes CABLE Output the
+    PC's default microphone (put back as it was afterwards, also after a crash)."""
+    RESTORE = DATA / "phonemic-restore.json"
+
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.wave = None
+        self.bufs, self.pending, self.rate = [], b"", 48000
+        self.owner = None
+        self.prev = None
+        self.ps = PsHelper(MIC_PS, "the microphones")
+        if WIN:
+            self.mm = ctypes.WinDLL("winmm")
+            h, hp = ctypes.c_void_p, ctypes.POINTER(_WaveHdr)
+            self.mm.waveOutOpen.argtypes = [ctypes.POINTER(h), ctypes.c_uint, ctypes.POINTER(_WaveFmt), ctypes.c_size_t, ctypes.c_size_t, ctypes.c_uint32]
+            for f in ("waveOutPrepareHeader", "waveOutUnprepareHeader", "waveOutWrite"):
+                getattr(self.mm, f).argtypes = [h, hp, ctypes.c_uint]
+            self.mm.waveOutReset.argtypes = self.mm.waveOutClose.argtypes = [h]
+            self.mm.waveOutGetDevCapsW.argtypes = [ctypes.c_size_t, ctypes.POINTER(_WaveCaps), ctypes.c_uint]
+            threading.Thread(target=self._left_over, daemon=True).start()
+
+    def _left_over(self):  # PhoneDeck stopped while the phone was the microphone: put it back
+        try:
+            prev = json.loads(self.RESTORE.read_text("utf-8"))
+        except (OSError, ValueError):
+            return
+        try:
+            self._put_back(prev)
+            log("Put the PC's microphone back as it was before the phone mic.")
+        except (OSError, ValueError) as e:
+            log("Phone mic:", e)
+
+    def cable(self):
+        for i in range(self.mm.waveOutGetNumDevs()):
+            c = _WaveCaps()
+            if self.mm.waveOutGetDevCapsW(i, ctypes.byref(c), ctypes.sizeof(c)) == 0 and c.name.startswith("CABLE Input"):
+                return i
+        return None
+
+    def start(self, owner, rate, switch):
+        if not WIN:
+            raise ValueError("This works on Windows only.")
+        with self.lock:
+            dev = self.cable()
+            if dev is None:
+                raise ValueError("VB-CABLE is not installed on the PC. It is free from vb-audio.com/Cable.")
+            self._close()
+            self.rate = rate if rate in (16000, 22050, 24000, 32000, 44100, 48000) else 48000
+            f = _WaveFmt(1, 1, self.rate, self.rate * 2, 2, 16, 0)
+            h = ctypes.c_void_p()
+            if self.mm.waveOutOpen(ctypes.byref(h), dev, ctypes.byref(f), 0, 0, 0) != 0:
+                raise ValueError("Could not open CABLE Input on the PC.")
+            self.wave, self.owner = h, owner
+        if switch and self.prev is None:
+            r = self.ps.ask({"op": "get"})
+            if not r.get("cable"):
+                raise ValueError("CABLE Output was not found among the PC's microphones.")
+            self.prev = {"main": r.get("main") or "", "calls": r.get("calls") or ""}
+            self.RESTORE.write_text(json.dumps(self.prev), "utf-8")
+            self.ps.ask({"op": "set", "id": r["cable"], "roles": [0, 1, 2]})
+            log("Phone mic on: CABLE Output is the PC's microphone.")
+
+    def feed(self, owner, data):
+        with self.lock:
+            if owner != self.owner or not self.wave:
+                return False
+            self._reap()
+            queued = sum(len(b) for _, b in self.bufs)
+            if queued > self.rate * 2 * 0.3:  # more than 0.3 s behind: drop, so the delay stays short
+                return True
+            if not self.bufs:  # nothing playing: wait for 60 ms so small hiccups don't click
+                self.pending += data
+                if len(self.pending) < self.rate * 2 * 0.06:
+                    return True
+                data, self.pending = self.pending, b""
+            b = ctypes.create_string_buffer(data, len(data))
+            hd = _WaveHdr(ctypes.cast(b, ctypes.c_void_p), len(data))
+            self.mm.waveOutPrepareHeader(self.wave, ctypes.byref(hd), ctypes.sizeof(hd))
+            self.mm.waveOutWrite(self.wave, ctypes.byref(hd), ctypes.sizeof(hd))
+            self.bufs.append((hd, b))
+            return True
+
+    def _reap(self):
+        keep = []
+        for hd, b in self.bufs:
+            if hd.flags & 1:  # WHDR_DONE
+                self.mm.waveOutUnprepareHeader(self.wave, ctypes.byref(hd), ctypes.sizeof(hd))
+            else:
+                keep.append((hd, b))
+        self.bufs = keep
+
+    def _close(self):
+        if self.wave:
+            self.mm.waveOutReset(self.wave)
+            for hd, _ in self.bufs:
+                self.mm.waveOutUnprepareHeader(self.wave, ctypes.byref(hd), ctypes.sizeof(hd))
+            self.mm.waveOutClose(self.wave)
+        self.wave, self.bufs, self.pending, self.owner = None, [], b"", None
+
+    def stop(self, owner=None):
+        with self.lock:
+            if owner is not None and owner != self.owner:
+                return
+            self._close()
+            prev, self.prev = self.prev, None
+        if prev:
+            try:
+                self._put_back(prev)
+                log("Phone mic off: the PC's microphone is back as it was.")
+            except (OSError, ValueError) as e:
+                log("Phone mic:", e)
+
+    def _put_back(self, prev):
+        if prev.get("main"):
+            self.ps.ask({"op": "set", "id": prev["main"], "roles": [0, 1]})
+        if prev.get("calls"):
+            self.ps.ask({"op": "set", "id": prev["calls"], "roles": [2]})
+        self.RESTORE.unlink(missing_ok=True)
+
+
+def ws_frames(f):
+    """Read WebSocket frames from the phone: yields (opcode, payload)."""
+    while True:
+        h = f.read(2)
+        if len(h) < 2:
+            return
+        op, n = h[0] & 15, h[1] & 127
+        if n == 126:
+            n = struct.unpack(">H", f.read(2))[0]
+        elif n == 127:
+            n = struct.unpack(">Q", f.read(8))[0]
+        if n > 1_000_000:
+            return
+        mask = f.read(4) if h[1] & 128 else b""
+        data = f.read(n)
+        if len(data) < n:
+            return
+        if mask and n:
+            m = (mask * (n // 4 + 1))[:n]
+            data = (int.from_bytes(data, "big") ^ int.from_bytes(m, "big")).to_bytes(n, "big")
+        yield op, data
+
+
+def ws_send(sock, op, data=b""):
+    sock.sendall(bytes([0x80 | op, len(data)]) + data if len(data) < 126 else
+                 bytes([0x80 | op, 126]) + struct.pack(">H", len(data)) + data)
+
+
 # ------------------------------------------- touchpad for what a button opened
 
 def touch_window(app, a):
@@ -3487,6 +3697,7 @@ class App:
         self.media = Media()
         self.winmixer = WinMixer()
         self.status = Status()
+        self.mic = PhoneMic()
         self.speed = SpeedTest()
         self.messages = Messages()
         self.phone_seen = 0
@@ -3521,12 +3732,51 @@ class Handler(BaseHTTPRequestHandler):
         return secrets.compare_digest(self.headers.get("X-Deck-Token") or "",
                                       self.app.store.cfg["token"])
 
+    def phone_mic(self):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+        k = self.app.store.key(q.get("page", ""), q.get("slot", ""))
+        if (not self.headers.get("Origin") or self.headers.get("Upgrade", "").lower() != "websocket"
+                or not self.headers.get("Sec-WebSocket-Key")):
+            return self.reply(400, {"error": "Not a WebSocket"})
+        if not k or k["action"]["type"] != "phonemic":
+            return self.reply(400, {"error": "That button is no longer a phone mic button"})
+        mic, owner = self.app.mic, object()
+        try:
+            mic.start(owner, int(q.get("rate") or 48000), k["action"].get("switch") is not False)
+        except (OSError, ValueError) as e:
+            log("Phone mic:", e)
+            return self.reply(409, {"error": str(e)})
+        accept = base64.b64encode(hashlib.sha1((self.headers["Sec-WebSocket-Key"] +
+                                                "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
+        self.send_response(101)
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", accept)
+        self.end_headers()
+        self.close_connection = True
+        self.connection.settimeout(20)  # the phone sends sound, or a small "still here" when muted
+        try:
+            for op, data in ws_frames(self.rfile):
+                if op == 2 and not mic.feed(owner, data):
+                    break  # another phone mic took over
+                if op == 9:
+                    ws_send(self.connection, 10, data[:125])
+                if op == 8:
+                    ws_send(self.connection, 8)
+                    break
+        except (OSError, struct.error):
+            pass
+        finally:
+            mic.stop(owner)
+
     def do_GET(self):
         if not self.allowed():
             return self.reply(403, {"error": "Not allowed"})
         path = urllib.parse.urlsplit(self.path).path
         if path == "/api/deck":
             return self.reply(200, self.app.store.public())
+        if path == "/api/mic":  # the phone's microphone, as a WebSocket
+            return self.phone_mic()
         if path == "/api/state":
             now = time.time()
             self.app.obs.wanted_until = now + 6
@@ -3810,6 +4060,8 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        app.mic.stop()  # give the PC its own microphone back
 
 
 if __name__ == "__main__":

@@ -64,6 +64,20 @@ second to force it closed, like End task in Task Manager.
   Don't save / Cancel*), the phone shows the same question and buttons, and your tap answers it
   on the PC. Questions that need typing, like a file name, are left for you on the PC.
 
+## Phone as the PC's microphone
+
+Add a **Phone as the PC microphone** button. Tap it and the phone's microphone becomes the PC's
+microphone, for Discord, games, calls and everything else; a bar at the top of the phone shows
+it's on, with **Mute** and **×** (stop). Tapping the button again also mutes and unmutes. The PC's
+own sound keeps playing from your speakers.
+
+It needs **VB-CABLE**, a free virtual cable from [vb-audio.com/Cable](https://vb-audio.com/Cable/):
+PhoneDeck plays the phone's sound into "CABLE Input", and apps hear it from "CABLE Output". While
+it's on, PhoneDeck makes CABLE Output the PC's default microphone and puts the old one back when
+it stops (also after a crash, the next time PhoneDeck starts). Untick that in the editor to pick
+CABLE Output yourself in each app. Keep the deck open on the phone while you talk: Android may
+stop the microphone when the page is hidden.
+
 ## Idle screen (a desk clock)
 
 When the phone hasn't been touched for a while, it shows a big clock and the date, the song or

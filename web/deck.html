@@ -43,7 +43,8 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 .foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 8px 2px 2px 0; font: 600 15px/1.35 var(--cond); font-variant-numeric: tabular-nums; }
 .foot .t { color: var(--alert); white-space: nowrap; } .foot .t:empty { display: none; }
 .foot button { width: 100%; min-height: 42px; font: 600 14px var(--cond); }
-.grid { flex: 1; min-width: 0; display: grid; gap: 16px; padding: 16px 18px 18px 10px; }
+.grid { flex: 1; min-width: 0; display: grid; gap: 16px; padding: 16px 18px 18px 10px; transition: padding .35s var(--ease); }
+body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* room for the phone mic bar */
 .key.empty { background: none; box-shadow: var(--sink-sm); opacity: .7; }
 .key.down { transform: scale(.88); transition-duration: .1s; box-shadow: inset 6px 6px 14px var(--puff-lo), inset -4px -4px 10px var(--puff-hi), 2px 3px 6px color-mix(in srgb, var(--c) var(--drop), var(--drop-base)); }
 .grid.enter .key { animation: keyin .55s var(--spring) both; animation-delay: calc(var(--i) * 25ms); }
@@ -138,6 +139,18 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
 .pkeys { flex: 1; display: flex; gap: 10px; } .pkeys button { flex: 1; font-size: 22px; }
 @media (orientation: portrait) { .player { flex-direction: column; } .part { height: 40vh; max-width: none; align-self: center; } }
 
+/* Phone mic: a small bar on top of everything while the phone is the PC's microphone */
+.micbar { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--bg); color: var(--text); box-shadow: var(--raise), 0 10px 26px -10px rgba(0,0,0,.35); font: 600 15px var(--sans); animation: sayin .45s var(--spring); white-space: nowrap; }
+.mlv { position: relative; width: 14px; height: 14px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 calc(var(--lv, 0) * 9px) color-mix(in srgb, var(--good) 35%, transparent); transition: box-shadow .08s; }
+.micbar button { height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--bg); color: var(--text); box-shadow: var(--raise-sm); font: 700 15px var(--sans); }
+.micbar button:active { box-shadow: var(--sink-sm); }
+.micbar .mstop { width: 40px; padding: 0; font-size: 22px; }
+.micbar.muted .mlv { background: var(--hot); box-shadow: none; }
+.micbar.muted #micmute { background: var(--hot); color: #fff; }
+.micbar.wait .mlv { background: var(--warn); animation: pulse 1.2s infinite; }
+.key.micmute { box-shadow: var(--raise), 0 0 0 3px var(--bg), 0 0 0 6px var(--hot); }
+.key.micmute::before { content: ""; position: absolute; inset: 12% 46% 44%; z-index: 3; border-radius: 3px; background: var(--hot); transform: rotate(45deg); box-shadow: 0 0 0 3px #fff; }
 /* Idle screen: a desk clock with the song and how warm the PC is, over your own picture */
 .idle { position: fixed; inset: 0; z-index: 6; overflow: hidden; color: var(--text); background: var(--bg); animation: fade 1.2s; cursor: none; }
 .zbg { position: absolute; inset: 0; background: radial-gradient(60% 80% at 15% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
@@ -420,6 +433,7 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
   <button class="scrshow" id="scrshow" hidden aria-label="Show the bar">☰</button>
 </div>
 <div class="say" id="say" role="status" hidden></div>
+<div class="micbar" id="micbar" hidden><i class="mlv" id="mlv"></i><span id="mict">Phone mic</span><button id="micmute">Mute</button><button class="mstop" id="micstop" aria-label="Stop the phone mic">×</button></div>
 <div class="idle" id="idle" hidden>
   <div class="zbg" id="zbg"></div>
   <div class="zin" id="zin">
@@ -487,7 +501,7 @@ function draw() {
     $('grid').appendChild(el);
   }
   if (fresh) { const g = $('grid'); g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter'); clearTimeout(g._t); g._t = setTimeout(() => g.classList.remove('enter'), 400 + n * 22); }
-  lights(); mediaFaces();
+  lights(); mediaFaces(); micFaces();
   if (document.querySelector('.key[data-status]') && !ST.open) statusTick();
   if (document.querySelector('.key[data-speed]')) api('/api/speedtest', { page, slot: document.querySelector('.key[data-speed]').dataset.slot, op: 'state' }).then(speedFace).catch(() => {});
 }
@@ -519,6 +533,7 @@ async function press(el) {
   if (a.type === 'browser') return startRemote(el);
   if (a.type === 'nowplaying') return openPlayer(el);
   if (a.type === 'mixer') return openMixer(el);
+  if (a.type === 'phonemic') return micPress(el);
   if (a.type === 'power') return askPower(el);
   if (a.type === 'status') return openStatus(el);
   if (a.type === 'speedtest') return openSpeed(el);
@@ -1467,6 +1482,75 @@ $('mitems').addEventListener('click', e => {
   }
   else if (b.hasAttribute('data-open')) { b.disabled = true; b.textContent = 'Opening...'; $('mlist').hidden = true; msgFetch({ op: 'open', id: +row.dataset.id }); }
 });
+
+/* ---------- phone mic: the phone's microphone becomes the PC's microphone ---------- */
+const MIC = { on: false, wait: false, muted: false, ws: null, ctx: null, stream: null, page: null, slot: null, ping: null };
+const MIC_WORKLET = `class Up extends AudioWorkletProcessor {
+  constructor() { super(); this.size = Math.round(sampleRate / 50); this.buf = new Int16Array(this.size); this.n = 0; this.peak = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0]; if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      const v = Math.max(-1, Math.min(1, ch[i])); this.peak = Math.max(this.peak, Math.abs(v));
+      this.buf[this.n++] = v < 0 ? v * 32768 : v * 32767;
+      if (this.n === this.size) { this.port.postMessage({ pcm: this.buf.buffer, peak: this.peak }, [this.buf.buffer]); this.buf = new Int16Array(this.size); this.n = 0; this.peak = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor('up', Up);`;
+function micFaces() {
+  document.querySelectorAll('.key').forEach(el => {
+    if (!el._k || el._k.action.type !== 'phonemic') return;
+    const me = MIC.on && MIC.page === page && MIC.slot === el.dataset.slot;
+    el.classList.toggle('on', me && !MIC.muted); el.classList.toggle('micmute', me && MIC.muted);
+  });
+  const b = $('micbar'); b.hidden = !MIC.on && !MIC.wait; document.body.classList.toggle('micon', !b.hidden);
+  b.classList.toggle('muted', MIC.muted); b.classList.toggle('wait', MIC.wait);
+  $('mict').textContent = MIC.wait ? 'Connecting the mic...' : MIC.muted ? 'Phone mic muted' : 'Phone mic on';
+  $('micmute').textContent = MIC.muted ? 'Unmute' : 'Mute'; $('micmute').hidden = MIC.wait;
+}
+function micPress(el) {
+  if (MIC.on && MIC.page === page && MIC.slot === el.dataset.slot) return micMute(!MIC.muted);  // tap again: mute or unmute
+  if (MIC.on || MIC.wait) micStop();
+  micStart(el);
+}
+async function micStart(el) {
+  Object.assign(MIC, { wait: true, muted: false, page, slot: el.dataset.slot }); micFaces();
+  try {
+    MIC.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    MIC.ctx = new AudioContext({ latencyHint: 'interactive' });
+    const url = URL.createObjectURL(new Blob([MIC_WORKLET], { type: 'application/javascript' }));
+    await MIC.ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const src = MIC.ctx.createMediaStreamSource(MIC.stream), node = new AudioWorkletNode(MIC.ctx, 'up');
+    const hush = MIC.ctx.createGain(); hush.gain.value = 0;  // Chrome only runs it when it leads somewhere: a silent output
+    src.connect(node); node.connect(hush); hush.connect(MIC.ctx.destination); MIC.node = node;
+    const ws = MIC.ws = new WebSocket('ws://' + location.host + '/api/mic?' + new URLSearchParams({ page: MIC.page, slot: MIC.slot, rate: MIC.ctx.sampleRate }));
+    ws.binaryType = 'arraybuffer';
+    node.port.onmessage = e => {
+      if (MIC.ws !== ws) return;
+      $('mlv').style.setProperty('--lv', MIC.muted ? 0 : Math.min(1, e.data.peak * 2.5).toFixed(2));
+      if (!MIC.muted && ws.readyState === 1 && ws.bufferedAmount < 64000) ws.send(e.data.pcm);
+    };
+    ws.onopen = () => { if (MIC.ws !== ws) return; MIC.on = true; MIC.wait = false; micFaces(); if (navigator.vibrate) navigator.vibrate(15);
+      MIC.ping = setInterval(() => { if (MIC.muted && ws.readyState === 1) ws.send('k'); }, 5000); };
+    ws.onclose = () => { if (MIC.ws !== ws) return; const was = MIC.on; micStop(); say(was ? 'The phone mic stopped. Tap the button to connect it again.' : 'The PC could not use the phone mic. Is VB-CABLE installed? Check the PhoneDeck window.'); };
+    if (MIC.ctx.state === 'suspended') await MIC.ctx.resume();
+  } catch (e) {
+    micStop();
+    say(e && e.name === 'NotAllowedError' ? 'Allow the microphone for PhoneDeck: tap the lock next to the address, or in Android settings.' : 'Could not start the phone mic: ' + (e.message || e));
+  }
+}
+function micMute(m) { if (!MIC.on) return; MIC.muted = m; if (navigator.vibrate) navigator.vibrate(m ? [10, 40, 10] : 12); micFaces(); }
+function micStop() {
+  const ws = MIC.ws; MIC.ws = null;
+  if (ws) try { ws.close(); } catch (e) {}
+  clearInterval(MIC.ping);
+  if (MIC.stream) MIC.stream.getTracks().forEach(t => t.stop());
+  if (MIC.ctx) MIC.ctx.close().catch(() => {});
+  Object.assign(MIC, { on: false, wait: false, muted: false, stream: null, ctx: null }); micFaces();
+}
+$('micmute').onclick = () => micMute(!MIC.muted);
+$('micstop').onclick = micStop;
 
 /* ---------- idle screen: after a while untouched, a big clock, the song and the PC's temperature ---------- */
 const Z = { on: false, last: Date.now(), clock: null, timer: null, drift: null, have: '', art: null };
