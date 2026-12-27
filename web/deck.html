@@ -3,35 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#272c35">
+<meta name="theme-color" content="#14171d">
 <meta name="mobile-web-app-capable" content="yes">
 <title>PhoneDeck</title>
 <link rel="manifest" href="/app.webmanifest">
 <link rel="icon" href="/app-icon.png">
 <link rel="stylesheet" href="/shared.css">
 <style>
-html, body { height: 100%; overflow: hidden; background: var(--body); color: var(--text); font-family: var(--sans);
+:root { --bg: radial-gradient(120% 90% at 85% -20%, #222a38 0%, transparent 60%), radial-gradient(90% 80% at -10% 110%, #1b2230 0%, transparent 55%), #14171d; }
+html, body { height: 100%; overflow: hidden; background: var(--bg);
+  background-attachment: fixed; color: var(--text); font-family: var(--sans);
   -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
 body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.rail { flex: none; width: clamp(84px, 13vw, 132px); display: flex; flex-direction: column; background: var(--well); padding: 8px 0 8px 8px; }
-.pages { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: none; }
-.pages button { flex: none; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 10px 0 0 10px; background: none; color: var(--quiet);
-  font: 500 16px/1.2 var(--cond); text-align: left; overflow: hidden; text-overflow: ellipsis; }
-.pages button[aria-current=true] { background: var(--body); color: var(--text); font-weight: 700; }
+.rail { flex: none; width: clamp(88px, 13vw, 136px); display: flex; flex-direction: column; background: rgba(10,12,16,.35); border-right: 1px solid rgba(255,255,255,.05); padding: 10px 6px; }
+.pages { position: relative; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; scrollbar-width: none; }
+.pages button { position: relative; z-index: 1; flex: none; min-height: 48px; padding: 6px 6px 6px 13px; border: 0; border-radius: 12px; background: none; color: var(--quiet);
+  font: 500 16px/1.2 var(--cond); text-align: left; overflow: hidden; text-overflow: ellipsis; transition: color .25s; -webkit-tap-highlight-color: transparent; }
+.pages button[aria-current=true] { color: var(--text); font-weight: 700; }
+.pind { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 12px; background: linear-gradient(135deg, rgba(127,214,122,.22), rgba(127,214,122,.08)); box-shadow: inset 0 0 0 1px rgba(127,214,122,.28);
+  transition: transform .35s var(--ease), width .35s var(--ease), height .35s var(--ease); pointer-events: none; }
+.pind::before { content: ""; position: absolute; left: 4px; top: 25%; bottom: 25%; width: 3px; border-radius: 2px; background: var(--accent); }
 .foot { flex: none; padding: 8px 10px 2px 2px; font: 500 15px/1.35 var(--cond); font-variant-numeric: tabular-nums; }
 .foot .t { color: var(--alert); white-space: nowrap; }
-.foot button { width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--edge); border-radius: 8px; background: none; color: var(--text); font: 500 14px var(--cond); }
-.grid { flex: 1; min-width: 0; display: grid; gap: 10px; padding: 10px 10px 13px; }
-.key.empty { background: none; box-shadow: inset 0 0 0 1px #343b47; }
-.key.down { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--edge), 0 1px 0 #14171d; filter: brightness(1.25); }
+.foot button { width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--edge); border-radius: 12px; background: var(--btn); color: var(--text); font: 500 14px var(--cond); }
+.grid { flex: 1; min-width: 0; display: grid; gap: 10px; padding: 10px 12px 12px; }
+.key.empty { background: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.05); }
+.key.down { transform: scale(.94); filter: brightness(1.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 2px 6px -3px rgba(0,0,0,.8); }
+.grid.enter .key { animation: keyin .42s var(--ease) both; animation-delay: calc(var(--i) * 22ms); }
+@keyframes keyin { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+.rip { position: absolute; z-index: 1; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: color-mix(in srgb, var(--tape) 55%, white); pointer-events: none; animation: rip .55s ease-out forwards; }
+@keyframes rip { from { opacity: .45; transform: scale(1); } to { opacity: 0; transform: scale(var(--rs, 18)); } }
 .key.on { background: var(--tape); color: var(--ink); }
 .key.off { opacity: .45; }
 .key.bad { animation: shake .3s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.say { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: 84vw; padding: 12px 18px; border-radius: 10px;
-  background: #ffe1de; color: #3a0a05; font: 500 16px/1.35 var(--sans); z-index: 8; }
+.say { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: 84vw; padding: 12px 20px; border-radius: 16px;
+  background: #ffe1de; color: #3a0a05; font: 500 16px/1.35 var(--sans); z-index: 8; box-shadow: 0 12px 30px -8px rgba(0,0,0,.6); animation: sayin .35s var(--ease); }
+@keyframes sayin { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
 .say.ok { background: #e9edf3; color: #1d2129; }
-.lost { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(29,33,41,.95); }
+.lost { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(16,18,24,.94); animation: fade .4s; }
+.lost h1::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: #ffbe4d; animation: pulse 1.2s infinite; vertical-align: 2px; }
+@keyframes fade { from { opacity: 0; } }
 .lost div { max-width: 26em; } .lost h1 { font: 700 26px/1.2 var(--cond); margin-bottom: 10px; } .lost p { font-size: 17px; line-height: 1.5; color: var(--quiet); }
 .key .x { position: absolute; top: 4px; right: 4px; z-index: 2; display: none; align-items: center; justify-content: center;
   width: clamp(30px, 9vmin, 42px); height: clamp(30px, 9vmin, 42px); border-radius: 50%; background: rgba(12,14,18,.72); color: #fff;
@@ -40,7 +52,7 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .key.running .x { display: flex; }
 .key .x.hold { background: #d93a2e; }
 .voice { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
-  background: var(--body); }
+  background: var(--bg); }
 .vhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); }
 .vhead small { flex: 1; min-width: 0; color: var(--quiet); font: 500 16px var(--cond); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; }
 .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #5a6372; }
@@ -51,14 +63,14 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .vhint { min-height: 1.4em; color: var(--quiet); font: 500 16px/1.35 var(--sans); }
 .vhint.warn { color: #ffbe4d; }
 .vbtns { display: flex; gap: 10px; justify-content: flex-end; }
-.vbtns button { min-height: 56px; min-width: 120px; padding: 0 22px; border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 19px var(--cond); }
+.vbtns button { min-height: 56px; min-width: 120px; padding: 0 22px; border: 1px solid var(--edge); border-radius: 10px; background: var(--btn); color: var(--text); font: 600 19px var(--cond); }
 .vbtns .go { background: #7fd67a; border-color: #7fd67a; color: #07260a; min-width: 180px; }
 .remote { position: fixed; inset: 0; z-index: 5; display: flex; gap: 10px; padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-  background: var(--body); touch-action: none; }
+  background: var(--bg); touch-action: none; }
 .rside { flex: 0 0 38%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .rhead { display: flex; align-items: center; gap: 8px; font: 700 21px/1.2 var(--cond); }
 .rhead b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.remote button { border: 1px solid var(--edge); border-radius: 9px; background: none; color: var(--text); font: 600 16px/1.1 var(--cond); }
+.remote button { border: 1px solid var(--edge); border-radius: 9px; background: var(--btn); color: var(--text); font: 600 16px/1.1 var(--cond); }
 .rhead button { min-height: 44px; padding: 0 16px; }
 .rwins { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .rwins button { flex: none; min-height: 38px; padding: 0 12px; font-size: 15px; color: var(--quiet); }
@@ -80,12 +92,12 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .remote .rclick { flex: 2; background: #3d4757; } .remote .held { background: #7fd67a; color: #07260a; }
 @media (orientation: portrait) { .remote { flex-direction: column; } .rside { flex: 0 0 42%; } }
 .player { position: fixed; inset: 0; z-index: 5; display: flex; gap: 18px; padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
-  background: var(--body); }
+  background: var(--bg); }
 .part { flex: none; height: 100%; aspect-ratio: 1; max-width: 46%; border-radius: 14px; background: var(--well); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #5a6372; }
 .part img { width: 100%; height: 100%; object-fit: cover; } .part svg { width: 40%; height: 40%; }
 .pmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .phead { display: flex; align-items: center; gap: 8px; color: var(--quiet); font: 600 17px var(--cond); } .phead span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.player button { border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
+.player button { border: 1px solid var(--edge); border-radius: 10px; background: var(--btn); color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
 .phead button { min-height: 44px; padding: 0 16px; }
 .ptitle { font: 700 24px/1.2 var(--cond); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .partist { color: var(--quiet); font: 500 17px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -99,36 +111,90 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .pvol button { min-width: 54px; height: 46px; } .pvol svg { width: 26px; height: 26px; }
 .pvol .pvn { min-width: 3.8em; color: var(--quiet); font: 500 15px var(--cond); text-align: right; }
 .pkeys { flex: 1; display: flex; gap: 8px; } .pkeys button { flex: 1; font-size: 22px; }
-.ask { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; background: rgba(10, 12, 16, .72); padding: 16px; }
-.askbox { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: var(--well); border: 1px solid var(--edge); }
+.ask { position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, .7); padding: 16px; animation: fade .25s; }
+.askbox { width: min(560px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 22px; background: linear-gradient(160deg, #262c37, #1b1f27); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 24px 60px -12px rgba(0,0,0,.7); animation: boxin .32s var(--ease); }
+@keyframes boxin { from { opacity: 0; transform: translateY(14px) scale(.96); } }
 .askbox b { font: 700 22px/1.2 var(--cond); } .askbox p { margin: 0; font: 500 17px/1.4 var(--sans); white-space: pre-line; }
 .askbtns { display: flex; flex-wrap: wrap; gap: 8px; }
-.askbtns button { flex: 1 1 30%; min-height: 54px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--edge); background: none; color: var(--text); font: 600 18px var(--cond); }
+.askbtns button { flex: 1 1 30%; min-height: 54px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--edge); background: var(--btn); color: var(--text); font: 600 18px var(--cond); }
 .askbtns button:first-child { background: #7fd67a; border-color: #7fd67a; color: #07260a; }
 .asklater { align-self: flex-end; border: 0; background: none; color: var(--quiet); font: 500 15px var(--sans); padding: 6px 2px; }
 .askbtns button.danger { background: #d93a2e; border-color: #d93a2e; color: #fff; }
-.panel { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
+.panel { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--bg);
   padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
-.panel .phead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .panel .phead b { flex: 1; }
-.panel .phead button, .panel .pbtn { min-height: 46px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--edge); background: none; color: var(--text); font: 600 17px var(--cond); }
+.panel .phead { display: flex; align-items: center; gap: 10px; color: var(--text); font: 700 22px/1.2 var(--cond); } .panel .phead b { flex: 1; }
+.panel .phead button, .panel .pbtn { min-height: 46px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--edge); background: var(--btn); color: var(--text); font: 600 17px var(--cond); }
 .panel .phead button.done { background: #7fd67a; border-color: #7fd67a; color: #07260a; }
 .pbody { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .stgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.card { background: var(--well); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.card h3 { margin: 0; font: 600 14px var(--sans); color: var(--quiet); text-transform: uppercase; letter-spacing: .04em; }
+.card { position: relative; background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.06); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.card h3 { margin: 0; font: 600 12px var(--sans); color: var(--quiet); text-transform: uppercase; letter-spacing: .08em; }
 .card .big { font: 700 34px/1.05 var(--cond); font-variant-numeric: tabular-nums; } .card .big small { font-size: 18px; color: var(--quiet); font-weight: 600; }
-.card .sub { font: 500 15px/1.35 var(--sans); color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .sub { font: 500 14px/1.35 var(--sans); color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .sub b { color: var(--text); font-weight: 600; }
-.bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; } .bar i { display: block; height: 100%; background: #7fd67a; border-radius: 4px; }
-.bar.warn i { background: #f2b84b; } .bar.hot i { background: #ff6a5e; }
-.cores { display: flex; gap: 2px; align-items: flex-end; height: 34px; margin-top: 2px; } .cores i { flex: 1; background: #7fd67a; border-radius: 2px 2px 0 0; min-height: 2px; opacity: .85; }
-.rowl { display: flex; justify-content: space-between; gap: 8px; font: 500 15px/1.5 var(--sans); } .rowl span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rowl span:last-child { color: var(--quiet); flex: none; font-variant-numeric: tabular-nums; }
+.bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.07); overflow: hidden; }
+.bar i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--lv, #7fd67a) 70%, transparent), var(--lv, #7fd67a)); border-radius: 4px; transition: width .7s var(--ease), background .5s; }
+.rowl { display: flex; justify-content: space-between; gap: 8px; font: 500 14px/1.5 var(--sans); } .rowl span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rowl span:last-child { color: var(--quiet); flex: none; font-variant-numeric: tabular-nums; }
+/* PC status: ring gauges, live graphs */
+.livedot { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--accent); font: 600 13px var(--sans); letter-spacing: .06em; text-transform: uppercase; vertical-align: 3px; }
+.livedot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 rgba(127,214,122,.6); animation: beat 1.6s infinite; }
+@keyframes beat { 70% { box-shadow: 0 0 0 8px rgba(127,214,122,0); } 100% { box-shadow: 0 0 0 0 rgba(127,214,122,0); } }
+.st { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+.st .card { animation: cardin .5s var(--ease) both; animation-delay: calc(var(--d, 0) * 60ms); }
+@keyframes cardin { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.gauge { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+.ring { position: relative; flex: none; width: 78px; height: 78px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.ring .trk { fill: none; stroke: rgba(255,255,255,.07); stroke-width: 9; }
+.ring .val { fill: none; stroke: var(--lv, #7fd67a); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 263.9; stroke-dashoffset: 263.9;
+  transition: stroke-dashoffset .9s var(--ease), stroke .5s; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lv, #7fd67a) 55%, transparent)); }
+.ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 22px var(--cond); font-variant-numeric: tabular-nums; }
+.ring b small { font-size: 12px; color: var(--quiet); margin-left: 1px; }
+.gtxt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gtxt .sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.chead { display: flex; align-items: baseline; gap: 10px; } .chead h3 { flex: 1; }
+.chead .now { font: 700 20px var(--cond); font-variant-numeric: tabular-nums; } .chead .now small { font-size: 13px; color: var(--quiet); }
+.spark { position: relative; height: 70px; border-radius: 10px; overflow: hidden; background: repeating-linear-gradient(to top, rgba(255,255,255,.045) 0 1px, transparent 1px 25%); }
+.spark svg { position: absolute; left: 0; top: 0; width: calc(100% + var(--step, 0px)); height: 100%; overflow: visible; }
+.spark path { vector-effect: non-scaling-stroke; }
+.spark .ln { fill: none; stroke-width: 2; stroke-linejoin: round; } .spark .ar { stroke: none; }
+.spark .top { position: absolute; right: 6px; top: 4px; color: var(--quiet); font: 500 11px var(--sans); }
+.legend { display: flex; gap: 14px; font: 500 13px var(--sans); color: var(--quiet); } .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.cores { display: flex; gap: 3px; align-items: flex-end; height: 30px; }
+.cores i { flex: 1; min-height: 3px; height: 3px; border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, color-mix(in srgb, var(--lv, #7fd67a) 50%, transparent), var(--lv, #7fd67a)); transition: height .7s var(--ease); }
+.proc { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; font: 500 14px/1.3 var(--sans); }
+.proc span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .proc span:nth-child(2) { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.proc .bar { grid-column: 1 / -1; height: 4px; margin: 3px 0 6px; }
+.skel { height: 120px; border-radius: 18px; background: linear-gradient(100deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.04) 70%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -150% 0; } }
+@media (orientation: portrait) { .gauges, .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) and (orientation: landscape) { .ring { width: 64px; height: 64px; } .ring b { font-size: 18px; } }
 .stnote { margin: 10px 2px 2px; color: var(--quiet); font: 500 14px/1.4 var(--sans); }
-.spd { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-.spdlive { font: 700 72px/1 var(--cond); font-variant-numeric: tabular-nums; } .spdlive small { font-size: 26px; color: var(--quiet); }
-.spdphase { font: 600 18px var(--sans); color: var(--quiet); }
-.spdbar { width: min(520px, 90%); } .spdres { display: flex; gap: 10px; width: 100%; max-width: 720px; } .spdres .card { flex: 1; align-items: center; }
-.spdres .card .big { font-size: 28px; }
+.spd { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.dialwrap { flex: 0 1 auto; height: 100%; max-height: 330px; aspect-ratio: 1 / .92; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.steps { display: flex; gap: 6px; } .steps span { padding: 5px 12px; border-radius: 20px; background: rgba(255,255,255,.05); color: var(--quiet); font: 600 13px var(--sans); transition: background .3s, color .3s, box-shadow .3s; }
+.steps span.on { background: color-mix(in srgb, var(--sc) 22%, transparent); color: var(--sc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 50%, transparent); animation: pulse 1.4s infinite; }
+.steps span.ok { color: var(--text); } .steps span.ok::before { content: "✓ "; color: var(--accent); }
+.dial { position: relative; flex: 1; min-height: 0; width: 100%; }
+.dial svg { width: 100%; height: 100%; overflow: visible; }
+.dial .trk { fill: none; stroke: rgba(255,255,255,.07); stroke-width: 12; stroke-linecap: round; }
+.dial .arc { fill: none; stroke: url(#spgrad); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .45s var(--ease); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sc, #56d0c4) 60%, transparent)); }
+.dial .tick { stroke: rgba(255,255,255,.25); stroke-width: 1.5; } .dial .lab { fill: var(--quiet); font: 500 9px var(--sans); text-anchor: middle; }
+.dial .needle { transform-origin: 100px 100px; transition: transform .5s cubic-bezier(.3,1.35,.5,1); }
+.dial .needle path { fill: var(--text); } .dial .hub { fill: #1c2029; stroke: var(--text); stroke-width: 3; }
+.dial .num { fill: var(--text); font: 700 34px var(--cond); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.dial .unit { fill: var(--quiet); font: 600 9.5px var(--sans); text-anchor: middle; letter-spacing: .04em; }
+.spdphase { min-height: 1.4em; font: 600 15px var(--sans); color: var(--quiet); text-align: center; }
+.spside { flex: 1 1 0; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.spdres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.spdres .card { padding: 10px 12px; } .spdres .card .big { font-size: 30px; } .spdres .card .big small { font-size: 14px; }
+.spdres .card h3 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--sc); vertical-align: 1px; }
+.spdres .card.pop { animation: cardin .5s var(--ease) both; animation-delay: calc(var(--d, 0) * 90ms); }
+@media (orientation: portrait) { .spd { flex-direction: column; } .dialwrap { height: auto; width: min(90vw, 360px); } .spside { max-width: none; width: 100%; } }
 .scr { position: fixed; inset: 0; z-index: 6; background: #000; overflow: hidden; display: flex; flex-direction: column; }
 .scr:not([hidden]) { display: flex; }
 .scrview { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
@@ -141,10 +207,10 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .scrbar button.done { background: #e8ecf2; color: #111; }
 .scrshow { position: absolute; top: 8px; right: calc(8px + env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(16,18,22,.7); color: #fff; font: 700 20px var(--cond); }
 .scrmsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #c8ced8; font: 500 17px/1.4 var(--sans); text-align: center; max-width: 80%; }
-.mixer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
+.mixer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--bg);
   padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
 .mxhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .mxhead b { flex: 1; }
-.mixer button { border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
+.mixer button { border: 1px solid var(--edge); border-radius: 10px; background: var(--btn); color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
 .mxhead button { min-height: 46px; padding: 0 20px; background: #7fd67a; border-color: #7fd67a; color: #07260a; }
 .mxlist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
 .mxrow { flex: none; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 10px; border-radius: 12px; background: var(--well); }
@@ -189,6 +255,25 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .ring-Messenger { --ring: linear-gradient(135deg, #00b2ff, #006aff 45%, #a033ff); } .ring-Instagram { --ring: linear-gradient(45deg, #feda75, #fa7e1e 30%, #d62976 60%, #962fbf 85%, #4f5bd5); } .ring-Facebook { --ring: #1877f2; }
 @keyframes mpop { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes mslide { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Opening animations, and a soft press on every button */
+.panel:not([hidden]), .mixer:not([hidden]), .player:not([hidden]), .voice:not([hidden]), .remote:not([hidden]), .mlist:not([hidden]) { animation: panelin .34s var(--ease); }
+.scr:not([hidden]) { animation: fade .3s; }
+@keyframes panelin { from { opacity: 0; transform: translateY(18px) scale(.985); } }
+.panel button, .mixer button, .player button, .voice button, .remote button, .askbtns button, .mtop button, .mact button, .scrbar button, .foot button { transition: transform .12s var(--ease), background-color .2s, opacity .2s; -webkit-tap-highlight-color: transparent; }
+.panel button:active, .mixer button:active, .player button:active, .voice button:active, .remote button:active, .askbtns button:active, .mtop button:active, .mact button:active, .scrbar button:active, .foot button:active { transform: scale(.95); }
+.panel .phead button, .panel .pbtn, .mxhead button, .phead button, .vbtns button, .rhead button { border-radius: 14px; }
+.panel .phead button.done, .mxhead button, .vbtns .go, .pctl .pplay, .askbtns button:first-child:not(.danger), .rlist .ropen { box-shadow: 0 8px 20px -8px rgba(127,214,122,.55); }
+.scrbar { background: rgba(14,16,21,.92); border-bottom: 1px solid rgba(255,255,255,.06); }
+.scrbar button { border-radius: 10px; background: rgba(255,255,255,.05); }
+/* Music player: the cover, blurred, fills the background */
+.player { overflow: hidden; isolation: isolate; }
+.player::before { content: ""; position: absolute; inset: -40px; z-index: -1; background: var(--art, none) center / cover; filter: blur(40px) saturate(1.4) brightness(.45); opacity: 0; transition: opacity .6s; }
+.player.art::before { opacity: 1; }
+.part { border-radius: 20px; box-shadow: 0 18px 40px -14px rgba(0,0,0,.8); }
+.mxrow { border-radius: 16px; background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.05); }
+.mxrow.master { background: linear-gradient(160deg, rgba(127,214,122,.14), rgba(127,214,122,.04)); border-color: rgba(127,214,122,.2); }
+.vtext, .rpad, .rlist .rtab { border-radius: 16px; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -239,13 +324,19 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
   <button class="asklater" id="asklater">Decide on the PC</button>
 </div></div>
 <div class="panel" id="stat" hidden>
-  <div class="phead"><b>PC status</b><button class="done" id="stdone">Close</button></div>
+  <div class="phead"><b>PC status<span class="livedot">Live</span></b><button class="done" id="stdone">Close</button></div>
   <div class="pbody" id="stbody"></div>
 </div>
 <div class="panel" id="speed" hidden>
   <div class="phead"><b>Speed test</b><button id="spagain">Run again</button><button class="done" id="spdone">Close</button></div>
-  <div class="spd"><div class="spdphase" id="spphase"></div><div class="spdlive" id="splive"></div><div class="bar spdbar"><i id="spbar"></i></div>
-  <div class="spdres" id="spres"></div><div class="stnote" id="spwho"></div></div>
+  <div class="spd">
+    <div class="dialwrap">
+      <div class="steps" id="spsteps"><span data-s="ping">Ping</span><span data-s="down">Download</span><span data-s="up">Upload</span></div>
+      <div class="dial" id="spdial"></div>
+      <div class="spdphase" id="spphase"></div>
+    </div>
+    <div class="spside"><div class="spdres" id="spres"></div><div class="stnote" id="spwho"></div></div>
+  </div>
 </div>
 <div class="scr" id="scr" hidden>
   <div class="scrbar" id="scrbar">
@@ -279,19 +370,32 @@ async function api(path, body) {
 }
 function say(msg, good) { $('say').textContent = msg; $('say').classList.toggle('ok', !!good); $('say').hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => $('say').hidden = true, 4500); }
 
+// The highlight behind the current page's tab slides from the last tab to the new one.
+let drawn = null, indAt = null;
+function placeInd() {
+  const b = $('pages').querySelector('[aria-current=true]'), ind = $('pind'); if (!b || !ind) return;
+  const to = { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }, from = indAt || to;
+  ind.style.transition = 'none'; ind.style.transform = 'translate(' + from.x + 'px,' + from.y + 'px)'; ind.style.width = from.w + 'px'; ind.style.height = from.h + 'px';
+  void ind.offsetWidth; ind.style.transition = '';
+  ind.style.transform = 'translate(' + to.x + 'px,' + to.y + 'px)'; ind.style.width = to.w + 'px'; ind.style.height = to.h + 'px';
+  indAt = to;
+  b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });  // the current page's tab stays in sight
+}
 function go(id) { page = id; try { localStorage.setItem('page', id); } catch (e) {} draw(); }
 function draw() {
   if (!deck) return;
   const p = deck.pages.find(x => x.id === page) || deck.pages[0];
   page = p.id;
-  $('pages').innerHTML = deck.pages.map(x => '<button data-id="' + esc(x.id) + '" aria-current="' + (x === p) + '">' + esc(x.name) + '</button>').join('');
+  $('pages').innerHTML = deck.pages.map(x => '<button data-id="' + esc(x.id) + '" aria-current="' + (x === p) + '">' + esc(x.name) + '</button>').join('') + '<i class="pind" id="pind"></i>';
   $('pages').hidden = deck.pages.length < 2;
+  placeInd();
+  const fresh = drawn !== p.id; drawn = p.id;
   const tall = innerHeight > innerWidth, c = tall ? Math.min(deck.cols, deck.rows) : deck.cols, n = deck.cols * deck.rows;
   $('grid').style.gridTemplate = 'repeat(' + n / c + ',minmax(0,1fr)) / repeat(' + c + ',minmax(0,1fr))';
   $('grid').innerHTML = '';
   for (let i = 0; i < n; i++) {
     const k = p.keys[i], el = document.createElement(k ? 'button' : 'div');
-    el.className = 'key' + (k ? '' : ' empty');
+    el.className = 'key' + (k ? '' : ' empty'); el.style.setProperty('--i', i);
     if (k) {
       el.innerHTML = keyFace(k); paint(el, k); el.dataset.slot = i; el._k = k;
       if (k.action.type === 'nowplaying') el.dataset.media = 1;
@@ -301,6 +405,7 @@ function draw() {
     }
     $('grid').appendChild(el);
   }
+  if (fresh) { const g = $('grid'); g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter'); clearTimeout(g._t); g._t = setTimeout(() => g.classList.remove('enter'), 400 + n * 22); }
   lights(); mediaFaces();
   if (document.querySelector('.key[data-status]') && !ST.open) statusTick();
   if (document.querySelector('.key[data-speed]')) api('/api/speedtest', { page, slot: document.querySelector('.key[data-speed]').dataset.slot, op: 'state' }).then(speedFace).catch(() => {});
@@ -390,8 +495,28 @@ const ST = { open: false, slot: null, timer: null, busy: false };
 const gb = b => (b / 1073741824).toFixed(b >= 1e11 ? 0 : 1);
 const rate = b => { const m = b * 8 / 1e6; return m >= 10 ? m.toFixed(0) + ' Mbps' : m >= 0.1 ? m.toFixed(1) + ' Mbps' : (b * 8 / 1e3).toFixed(0) + ' kbps'; };
 const mbs = b => (b / 1048576).toFixed(b >= 1048576 * 10 ? 0 : 1) + ' MB/s';
-const bar = (pct, warn = 75, hot = 90) => '<div class="bar' + (pct >= hot ? ' hot' : pct >= warn ? ' warn' : '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>';
-function openStatus(el) { ST.open = true; ST.slot = el.dataset.slot; $('stbody').innerHTML = '<p class="stnote">Reading the PC...</p>'; $('stat').hidden = false; ST.busy = false; statusTick(); }
+const LV = { ok: '#7fd67a', warn: '#f2b84b', hot: '#ff6a5e' };
+const level = (p, warn = 75, hot = 90) => p >= hot ? LV.hot : p >= warn ? LV.warn : LV.ok;
+const bar = (pct, warn = 75, hot = 90) => '<div class="bar" style="--lv:' + level(pct, warn, hot) + '"><i style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></div>';
+// Numbers count smoothly to their new value instead of jumping.
+function tween(el, to, fmt) {
+  if (!el) return;
+  const from = el._v ?? to, t0 = performance.now(); el._v = to; cancelAnimationFrame(el._raf);
+  const step = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.innerHTML = fmt(from + (to - from) * e); if (k < 1) el._raf = requestAnimationFrame(step); };
+  el._raf = requestAnimationFrame(step);
+}
+const HIST = 60;
+const ringSvg = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="42"/><circle class="val" cx="50" cy="50" r="42"/></svg>';
+function sparkSvg(lines) {
+  return '<svg preserveAspectRatio="none" viewBox="0 0 ' + HIST + ' 100"><defs>' + lines.map(l => '<linearGradient id="g' + l + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + SPC[l] + '" stop-opacity=".35"/><stop offset="1" stop-color="' + SPC[l] + '" stop-opacity="0"/></linearGradient>').join('') +
+    '</defs>' + lines.map(l => '<path class="ar" data-ar="' + l + '" fill="url(#g' + l + ')"/><path class="ln" data-ln="' + l + '" stroke="' + SPC[l] + '"/>').join('') + '</svg><span class="top" data-top></span>';
+}
+const SPC = { cpu: '#7fd67a', down: '#56d0c4', up: '#bb9bff' };
+function openStatus(el) {
+  ST.open = true; ST.slot = el.dataset.slot; ST.built = false; ST.hist = { cpu: [], down: [], up: [] };
+  $('stbody').innerHTML = '<div class="st"><div class="gauges"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="duo"><div class="skel"></div><div class="skel"></div></div></div>';
+  $('stat').hidden = false; ST.busy = false; statusTick();
+}
 function closeStatus() { ST.open = false; clearTimeout(ST.timer); $('stat').hidden = true; }
 async function statusTick() {
   clearTimeout(ST.timer);
@@ -404,25 +529,81 @@ async function statusTick() {
       const r = await api('/api/status', { page, slot });
       keys.forEach(k => k.querySelector('.tape').textContent = 'CPU ' + Math.round(r.cpu.pct) + ' · RAM ' + Math.round(r.mem.used / r.mem.total * 100) + '%');
       if (ST.open) drawStatus(r);
-    } catch (e) { if (ST.open) $('stbody').innerHTML = '<p class="stnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; }
+    } catch (e) { if (ST.open) { ST.built = false; $('stbody').innerHTML = '<p class="stnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; } }
   }
   ST.busy = false;
   if (ST.open || keys.length) ST.timer = setTimeout(statusTick, ST.open ? 1000 : 3000);
 }
+function buildStatus(r) {
+  const gauge = (id, title, d) => '<div class="card gauge" style="--d:' + d + '" data-g="' + id + '"><div class="ring">' + ringSvg + '<b></b></div><div class="gtxt"><h3>' + title + '</h3><div class="sub"></div></div></div>';
+  $('stbody').innerHTML = '<div class="st">' +
+    '<div class="gauges">' + gauge('cpu', 'Processor', 0) + gauge('mem', 'Memory', 1) + gauge('gpu', 'Graphics', 2) + gauge('temp', 'GPU temp', 3) + '</div>' +
+    '<div class="duo">' +
+      '<div class="card" style="--d:4"><div class="chead"><h3>Processor, last minute</h3><span class="now" id="stcpunow"></span></div><div class="spark" id="spcpu">' + sparkSvg(['cpu']) + '</div><div class="cores" id="stcores">' + r.cpu.cores.map(() => '<i></i>').join('') + '</div></div>' +
+      '<div class="card" style="--d:5"><div class="chead"><h3>Network, last minute</h3></div><div class="spark" id="spnet">' + sparkSvg(['down', 'up']) + '</div><div class="legend"><span><i style="background:' + SPC.down + '"></i>Down <b id="stdown"></b></span><span><i style="background:' + SPC.up + '"></i>Up <b id="stup"></b></span></div></div>' +
+    '</div>' +
+    '<div class="trio">' +
+      '<div class="card" style="--d:6"><div class="chead"><h3>Disks</h3><span class="now" id="stdisk"></span></div><div class="sub" id="stdiskio"></div><div id="stdrives"></div></div>' +
+      '<div class="card" style="--d:7"><h3>Busiest programs</h3><div id="stprocs"></div></div>' +
+      '<div class="card" style="--d:8"><h3>This PC</h3><div id="stpc"></div></div>' +
+    '</div><p class="stnote" id="stup2"></p></div>';
+  ST.built = true;
+}
+function setRing(id, pct, text, sub, lv) {
+  const g = $('stbody').querySelector('[data-g="' + id + '"]'); if (!g) return;
+  g.style.setProperty('--lv', lv);
+  g.querySelector('.val').style.strokeDashoffset = (263.9 * (1 - Math.max(0, Math.min(100, pct)) / 100)).toFixed(1);
+  tween(g.querySelector('b'), text.v, text.f);
+  g.querySelector('.sub').innerHTML = sub;
+}
+// A graph that slides left by one step each second, like Task Manager's.
+function spark(box, series, max) {
+  const svg = box.querySelector('svg'), w = box.clientWidth, n = HIST, stepPx = w / (n - 1);
+  for (const [name, data] of Object.entries(series)) {
+    const pts = data.slice(-n - 1), off = n + 1 - pts.length;
+    const xy = pts.map((v, i) => [i + off, 100 - Math.min(100, v / max * 96)]);  // n+1 points over a box one step wider than the card
+    const line = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(1)).join(' ');
+    svg.querySelector('[data-ln="' + name + '"]').setAttribute('d', line);
+    svg.querySelector('[data-ar="' + name + '"]').setAttribute('d', xy.length ? line + ' L' + xy[xy.length - 1][0].toFixed(2) + ' 100 L' + xy[0][0].toFixed(2) + ' 100 Z' : '');
+  }
+  svg.setAttribute('viewBox', '0 0 ' + n + ' 100');
+  svg.style.transition = 'none'; svg.style.setProperty('--step', stepPx + 'px'); svg.style.transform = 'translateX(0)';
+  void svg.getBoundingClientRect(); svg.style.transition = 'transform 1s linear'; svg.style.transform = 'translateX(' + (-stepPx) + 'px)';
+}
 function drawStatus(r) {
-  const c = r.cpu, m = r.mem, g = r.gpu || {}, d = r.disk, n = r.net, mp = m.used / m.total * 100;
+  if (!ST.built) buildStatus(r);
+  const c = r.cpu, m = r.mem, g = r.gpu || {}, d = r.disk, n = r.net, mp = m.used / m.total * 100, H = ST.hist;
+  const pctF = v => Math.round(v) + '<small>%</small>';
+  setRing('cpu', c.pct, { v: c.pct, f: pctF }, (c.mhz ? '<b>' + (c.mhz / 1000).toFixed(2) + ' GHz</b> · ' : '') + c.cores.length + ' threads', level(c.pct));
+  setRing('mem', mp, { v: mp, f: pctF }, '<b>' + gb(m.used) + '</b> of ' + gb(m.total) + ' GB', level(mp, 80, 92));
+  if (g.pct != null) setRing('gpu', g.pct, { v: g.pct, f: pctF }, (g.mem_total ? '<b>' + (g.mem_used / 1024).toFixed(1) + '</b> / ' + (g.mem_total / 1024).toFixed(0) + ' GB VRAM' : esc(g.name || '')), level(g.pct));
+  else setRing('gpu', 0, { v: 0, f: () => '-' }, 'Not available', LV.ok);
+  if (g.temp != null) setRing('temp', (g.temp - 25) / 65 * 100, { v: g.temp, f: v => Math.round(v) + '<small>°C</small>' }, (g.power != null ? '<b>' + Math.round(g.power) + ' W</b>' : '') + (g.fan != null ? ' · fan ' + Math.round(g.fan) + '%' : ''), g.temp >= 83 ? LV.hot : g.temp >= 72 ? LV.warn : LV.ok);
+  else setRing('temp', 0, { v: 0, f: () => '-' }, 'Not shared by the PC', LV.ok);
+  H.cpu.push(c.pct); H.down.push(n.down * 8 / 1e6); H.up.push(n.up * 8 / 1e6);
+  for (const k in H) if (H[k].length > HIST + 1) H[k].shift();
+  tween($('stcpunow'), c.pct, v => Math.round(v) + '<small>%</small>');
+  spark($('spcpu'), { cpu: H.cpu }, 100);
+  const top = Math.max(1, ...H.down, ...H.up), nice = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(x => x >= top) || top;
+  spark($('spnet'), { down: H.down, up: H.up }, nice);
+  $('spnet').querySelector('[data-top]').textContent = nice + ' Mbps'; $('spcpu').querySelector('[data-top]').textContent = '100%';
+  $('stdown').textContent = rate(n.down); $('stup').textContent = rate(n.up);
+  const cores = $('stcores').children; c.cores.forEach((x, i) => { if (cores[i]) { cores[i].style.height = Math.max(8, x) + '%'; cores[i].style.setProperty('--lv', level(x)); } });
+  tween($('stdisk'), d.pct, v => Math.round(v) + '<small>% busy</small>');
+  $('stdiskio').innerHTML = 'read <b>' + mbs(d.read) + '</b> · write <b>' + mbs(d.write) + '</b>';
+  const dr = $('stdrives');
+  if (dr.children.length !== r.drives.length * 2) dr.innerHTML = r.drives.map(() => '<div class="rowl"><span></span><span></span></div>' + bar(0, 85, 93)).join('');
+  r.drives.forEach((x, i) => { const row = dr.children[i * 2], b = dr.children[i * 2 + 1], p = x.used / x.total * 100;
+    row.children[0].textContent = x.name; row.children[1].textContent = gb(x.total - x.used) + ' GB free of ' + gb(x.total);
+    b.style.setProperty('--lv', level(p, 85, 93)); requestAnimationFrame(() => b.firstChild.style.width = p.toFixed(1) + '%'); });
+  const top6 = Math.max(1, ...r.procs.map(x => x.cpu));
+  $('stprocs').innerHTML = r.procs.map(x => '<div class="proc"><span>' + esc(x.name) + '</span><span>' + x.cpu.toFixed(1) + '% · ' + Math.round(x.mem / 1048576) + ' MB</span>' + bar(x.cpu / top6 * 100, 101, 101) + '</div>').join('');
   const up = r.uptime, days = Math.floor(up / 86400), hrs = Math.floor(up % 86400 / 3600), mins = Math.floor(up % 3600 / 60);
-  const cards = [
-    '<div class="card"><h3>Processor</h3><div class="big">' + Math.round(c.pct) + '<small>%</small>' + (c.mhz ? ' <small>' + (c.mhz / 1000).toFixed(2) + ' GHz</small>' : '') + '</div>' + bar(c.pct) +
-      '<div class="cores">' + c.cores.map(x => '<i style="height:' + Math.max(4, x) + '%"></i>').join('') + '</div><div class="sub">' + esc(c.name) + '</div></div>',
-    '<div class="card"><h3>Memory</h3><div class="big">' + gb(m.used) + ' <small>of ' + gb(m.total) + ' GB</small></div>' + bar(mp, 80, 92) + '<div class="sub"><b>' + Math.round(mp) + '%</b> in use, ' + gb(m.total - m.used) + ' GB free</div></div>',
-    '<div class="card"><h3>Graphics card</h3><div class="big">' + (g.pct != null ? Math.round(g.pct) + '<small>%</small>' : '-') + (g.temp != null ? ' <small>' + Math.round(g.temp) + ' °C</small>' : '') + '</div>' + bar(g.pct || 0) +
-      '<div class="sub">' + [g.mem_total ? '<b>' + (g.mem_used / 1024).toFixed(1) + '</b> of ' + (g.mem_total / 1024).toFixed(0) + ' GB video memory' : '', g.power != null ? '<b>' + Math.round(g.power) + '</b> W' : '', g.fan != null ? 'fan ' + Math.round(g.fan) + '%' : ''].filter(Boolean).join(' · ') + '</div><div class="sub">' + esc(g.name || '') + '</div></div>',
-    '<div class="card"><h3>Network</h3><div class="big">↓ ' + rate(n.down) + '</div><div class="sub">↑ <b>' + rate(n.up) + '</b></div><div class="sub">' + esc((n.adapters[0] || {}).name || '') + '</div></div>',
-    '<div class="card"><h3>Disk</h3><div class="big">' + Math.round(d.pct) + '<small>% busy</small></div><div class="sub">read <b>' + mbs(d.read) + '</b> · write <b>' + mbs(d.write) + '</b></div>' +
-      r.drives.map(x => { const p = x.used / x.total * 100; return '<div class="rowl"><span>' + esc(x.name) + '</span><span>' + gb(x.total - x.used) + ' GB free of ' + gb(x.total) + '</span></div>' + bar(p, 85, 93); }).join('') + '</div>',
-    '<div class="card"><h3>Busiest programs</h3>' + r.procs.map(x => '<div class="rowl"><span>' + esc(x.name) + '</span><span>' + x.cpu.toFixed(1) + '% · ' + Math.round(x.mem / 1048576) + ' MB</span></div>').join('') + '</div>'];
-  $('stbody').innerHTML = '<div class="stgrid">' + cards.join('') + '</div><p class="stnote">On for ' + (days ? days + ' d ' : '') + hrs + ' h ' + mins + ' min. Windows does not share the processor\'s temperature without extra software; the graphics card\'s is shown.</p>';
+  $('stpc').innerHTML = '<div class="rowl"><span>Processor</span><span>' + esc(c.name.replace(/\s+\d+-Core Processor$/i, '')) + '</span></div>' +
+    (g.name ? '<div class="rowl"><span>Graphics</span><span>' + esc(g.name.replace(/^NVIDIA\s+/i, '')) + '</span></div>' : '') +
+    '<div class="rowl"><span>Network</span><span>' + esc(((n.adapters[0] || {}).name || '-').replace(/\s+(Family )?Controller$/i, '')) + '</span></div>' +
+    '<div class="rowl"><span>On for</span><span>' + (days ? days + ' d ' : '') + hrs + ' h ' + mins + ' min</span></div>';
+  $('stup2').textContent = 'Windows does not share the processor\'s temperature without extra software, so the graphics card\'s is shown.';
 }
 $('stdone').onclick = closeStatus;
 
@@ -441,15 +622,41 @@ async function speedTick(op) {
     if (['ping', 'down', 'up'].includes(r.phase)) SP.timer = setTimeout(speedTick, 400);
   } catch (e) { drawSpeed({ phase: 'error', error: e.told ? e.message : 'The PC did not answer. Check the cable.' }); }
 }
+// The dial: 0 to 1000 Mbps on a gentle log scale, over 260 degrees.
+const SPCOL = { ping: '#ffbe4d', down: '#56d0c4', up: '#bb9bff', done: '#56d0c4' };
+const dialPos = v => Math.min(1, Math.log10(1 + Math.max(0, v)) / Math.log10(1001));
+function buildDial() {
+  const R = 80, A0 = -130, A1 = 130, pt = (a, r) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)];
+  const [x0, y0] = pt(A0, R), [x1, y1] = pt(A1, R), arc = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 1 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+  const ticks = [0, 5, 10, 50, 100, 250, 500, 1000].map(v => { const a = A0 + dialPos(v) * (A1 - A0), [ax, ay] = pt(a, R - 12), [bx, by] = pt(a, R - 18), [lx, ly] = pt(a, R - 29);
+    return '<line class="tick" x1="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + by.toFixed(1) + '"/><text class="lab" x="' + lx.toFixed(1) + '" y="' + (ly + 3).toFixed(1) + '">' + v + '</text>'; }).join('');
+  $('spdial').innerHTML = '<svg viewBox="0 0 200 162"><defs><linearGradient id="spgrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7fd67a"/><stop offset=".55" style="stop-color: var(--sc, #56d0c4)"/><stop offset="1" stop-color="#bb9bff"/></linearGradient></defs>' +
+    '<path class="trk" d="' + arc + '"/><path class="arc" id="sparc" d="' + arc + '"/>' + ticks +
+    '<g class="needle" id="spneedle"><path d="M97.5 100 L100 46 L102.5 100 Z"/></g><circle class="hub" cx="100" cy="100" r="6"/><text class="num" id="spnum" x="100" y="141">0</text><text class="unit" id="spunit" x="100" y="157">Mbps</text></svg>';
+  const a = $('sparc'), L = a.getTotalLength(); a.style.strokeDasharray = L; a.style.strokeDashoffset = L; SP.L = L;
+}
 function drawSpeed(r) {
-  const run = ['ping', 'down', 'up'].includes(r.phase);
-  $('spphase').textContent = { ping: 'Measuring the delay (ping)...', down: 'Download', up: 'Upload', done: 'Done', error: r.error || 'Something went wrong', idle: '' }[r.phase] || '';
-  $('splive').innerHTML = r.phase === 'down' || r.phase === 'up' ? Math.round(r.live) + ' <small>Mbps</small>' : r.phase === 'done' ? Math.round(r.down) + ' <small>Mbps down</small>' : r.phase === 'ping' && r.ping ? Math.round(r.ping) + ' <small>ms</small>' : '';
-  const step = { ping: 0, down: 1, up: 2, done: 3 }[r.phase] ?? 3;
-  $('spbar').style.width = (run ? (step + (r.progress || 0)) / 3 * 100 : r.phase === 'done' ? 100 : 0) + '%';
-  const v = (x, u) => x != null ? Math.round(x) + ' <small>' + u + '</small>' : '-';
-  $('spres').innerHTML = [['Ping', v(r.ping, 'ms')], ['Jitter', v(r.jitter, 'ms')], ['Download', v(r.down, 'Mbps')], ['Upload', v(r.up, 'Mbps')]].map(x => '<div class="card"><h3>' + x[0] + '</h3><div class="big">' + x[1] + '</div></div>').join('');
-  $('spwho').textContent = [r.isp, r.server ? 'server in ' + r.server : ''].filter(Boolean).join(' · ') + (r.phase === 'done' ? ' · This is the PC\'s internet speed.' : '');
+  if (!$('sparc')) buildDial();
+  const run = ['ping', 'down', 'up'].includes(r.phase), sc = SPCOL[r.phase] || SPCOL.down;
+  $('speed').style.setProperty('--sc', sc);
+  $('spphase').textContent = { ping: 'Measuring the delay...', down: 'Testing download speed...', up: 'Testing upload speed...', done: 'This is the PC\'s internet speed.', error: r.error || 'Something went wrong', idle: '' }[r.phase] || '';
+  const order = ['ping', 'down', 'up'], at = r.phase === 'done' ? 3 : order.indexOf(r.phase);
+  $('spsteps').querySelectorAll('span').forEach((s, i) => { s.style.setProperty('--sc', SPCOL[s.dataset.s]); s.classList.toggle('on', i === at); s.classList.toggle('ok', at > i); });
+  const v = r.phase === 'down' || r.phase === 'up' ? r.live || 0 : r.phase === 'done' ? r.down || 0 : 0;
+  const p = r.phase === 'ping' || r.phase === 'error' ? 0 : dialPos(v);
+  $('sparc').style.strokeDashoffset = (SP.L * (1 - p)).toFixed(1);
+  $('spneedle').style.transform = 'rotate(' + (-130 + p * 260).toFixed(1) + 'deg)';
+  if (r.phase === 'ping') { $('spunit').textContent = 'ms ping'; tween($('spnum'), r.ping || 0, x => r.ping ? Math.round(x) : '…'); }
+  else { $('spunit').textContent = r.phase === 'done' ? 'Mbps down' : r.phase === 'up' ? 'Mbps up' : 'Mbps'; tween($('spnum'), v, x => x >= 100 ? Math.round(x) : x.toFixed(1)); }
+  const val = (x, u) => x != null ? (x >= 100 || u === 'ms' ? Math.round(x) : x.toFixed(1)) + ' <small>' + u + '</small>' : '<small>—</small>';
+  const cards = [['Download', val(r.down, 'Mbps'), SPCOL.down], ['Upload', val(r.up, 'Mbps'), SPCOL.up], ['Ping', val(r.ping, 'ms'), SPCOL.ping], ['Jitter', val(r.jitter, 'ms'), '#aab4c2']];
+  const sig = cards.map(c => c[1]).join('|');
+  if ($('spres').dataset.sig !== sig) {
+    const had = ($('spres').dataset.sig || '').split('|');
+    $('spres').innerHTML = cards.map((c, i) => '<div class="card' + (had[i] !== c[1] && !c[1].includes('—') ? ' pop' : '') + '" style="--sc:' + c[2] + ';--d:' + i + '"><h3><i></i>' + c[0] + '</h3><div class="big">' + c[1] + '</div></div>').join('');
+    $('spres').dataset.sig = sig;
+  }
+  $('spwho').textContent = [r.isp, r.server ? 'server in ' + r.server : ''].filter(Boolean).join(' · ');
   $('spagain').disabled = run;
 }
 $('spdone').onclick = closeSpeed;
@@ -585,7 +792,12 @@ $('grid').addEventListener('pointerdown', e => {
     holdTimer = setTimeout(() => { held = true; dropHold(); closeProgram(x.closest('[data-slot]'), true); }, 800);
     return;
   }
-  const k = e.target.closest('[data-slot]'); if (k) k.classList.add('down');
+  const k = e.target.closest('[data-slot]'); if (!k) return;
+  k.classList.add('down');
+  const r = k.getBoundingClientRect(), d = document.createElement('span');  // a ripple from the finger
+  d.className = 'rip'; d.style.left = (e.clientX - r.left) + 'px'; d.style.top = (e.clientY - r.top) + 'px';
+  d.style.setProperty('--rs', (Math.max(r.width, r.height) / 16 * 2.3).toFixed(1));
+  k.appendChild(d); setTimeout(() => d.remove(), 600);
 });
 ['pointerup', 'pointercancel', 'pointerout'].forEach(n => $('grid').addEventListener(n, e => {
   if (holdTimer && !(n === 'pointerout' && e.target.closest('[data-x]') && e.target.closest('[data-x]').contains(e.relatedTarget))) { dropHold(); if (n !== 'pointerup') held = true; }
@@ -887,7 +1099,8 @@ function showPlayer() {
   $('ptitle').textContent = !r ? 'Looking...' : r.error ? r.error : r.none ? (M.only ? 'Nothing loaded in ' + M.label + ' yet' : 'Nothing is playing on the PC') : (r.title || 'Untitled');
   $('partist').textContent = ok ? [r.artist, r.album].filter(Boolean).join(' · ') : r && r.none ? (M.only ? 'Pick something in ' + M.label + ' on the PC, or tap play.' : 'Start a song or a video, or tap play to resume the last one.') : '';
   const art = ok && c.art ? '<img src="' + c.art + '" alt="">' : glyph('music');
-  if ($('part').dataset.sig !== c.have + !!c.art) { $('part').innerHTML = art; $('part').dataset.sig = c.have + !!c.art; }
+  if ($('part').dataset.sig !== c.have + !!c.art) { $('part').innerHTML = art; $('part').dataset.sig = c.have + !!c.art;
+    $('player').classList.toggle('art', !!(ok && c.art)); if (ok && c.art) $('player').style.setProperty('--art', 'url("' + c.art + '")'); }
   $('pplay').innerHTML = glyph(ok && r.playing ? 'pause' : 'play');
   $('pprev').disabled = ok && !r.prev; $('pnext').disabled = ok && !r.next;
   $('pseekrow').style.visibility = ok && r.seek ? '' : 'hidden';

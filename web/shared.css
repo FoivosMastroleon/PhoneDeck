@@ -1,8 +1,9 @@
-/* Look: a mixing console. Rubber keys on a slate body, each with a strip of
-   coloured scribble tape carrying its name. */
+/* Look: dark glass tiles. Each key is tinted with its colour and carries its name on a
+   floating label of that colour. */
 :root {
-  --body: #272c35; --well: #1d2129; --key: #353c48; --edge: #454e5d;
-  --text: #e9edf3; --quiet: #a3adbc; --alert: #ff6a5e;
+  --body: #14171d; --well: #1c2029; --key: #232832; --edge: rgba(255,255,255,.12);
+  --text: #eef1f6; --quiet: #9aa3b2; --alert: #ff6a5e; --accent: #7fd67a; --on-accent: #07260a;
+  --btn: rgba(255,255,255,.05); --ease: cubic-bezier(.2,.8,.2,1);
   --cond: "Roboto Condensed", "sans-serif-condensed", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif;
   --sans: Roboto, "Segoe UI", system-ui, sans-serif;
 }
@@ -10,11 +11,14 @@
 [hidden] { display: none !important; }
 .key {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
-  padding: 0; overflow: hidden; border: 0; border-radius: 10px;
-  background: var(--key); color: var(--tape); font: inherit; cursor: pointer;
-  box-shadow: inset 0 1px 0 var(--edge), 0 3px 0 #14171d;
+  padding: 0; overflow: hidden; border: 0; border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tape) 17%, #262b35) 0%, #1d2129 75%);
+  color: var(--tape); font: inherit; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(255,255,255,.04), 0 8px 18px -10px rgba(0,0,0,.8);
+  transition: transform .16s var(--ease), filter .16s, box-shadow .2s;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
+.key .art svg { filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--tape) 40%, transparent)); }
 .key .art { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .key .art svg { height: 56%; max-height: 74px; max-width: 60%; }
 .key .art img { position: absolute; width: 100%; height: 100%; padding: 9%; object-fit: contain; }
@@ -24,7 +28,9 @@
 .key .art .badge svg { width: 100%; height: 100%; max-width: none; max-height: none; }
 .key .emoji { font-size: clamp(24px, 9vmin, 58px); line-height: 1; }
 .key .tape {
-  flex: none; width: 100%; padding: .22em .5em .28em; background: var(--tape); color: var(--ink);
+  flex: none; width: auto; margin: 0 7px 7px; padding: .24em .5em .28em; border-radius: 11px;
+  background: var(--tape); color: var(--ink);
+  box-shadow: 0 4px 12px -5px color-mix(in srgb, var(--tape) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
   font: 600 clamp(12px, 3.9vmin, 19px)/1.25 var(--cond); text-align: center;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
