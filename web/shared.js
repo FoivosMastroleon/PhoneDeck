@@ -47,11 +47,22 @@ const GLYPHS = {
   speed: '<path d="M3.5 15a8.5 8.5 0 0 1 17 0"/><path d="M12 15l5.5-4.5"/><path d="M6 19h12"/>',
   monitor: '<rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M12 16.5v4"/>',
 };
-const COLORS = {
-  slate: ['#aab4c2', '#1c222b'], red: ['#ff6a5e', '#2b0905'], amber: ['#ffbe4d', '#2b1c00'],
-  green: ['#7fd67a', '#07260a'], teal: ['#56d0c4', '#02251f'], blue: ['#74b0ff', '#04193a'],
-  violet: ['#bb9bff', '#1b0b40'], pink: ['#ff92c2', '#35061d'],
+const COLORS = {  // soft clay colours: [key colour, dark text for it]
+  slate: ['#a3adc2', '#1c222b'], red: ['#ff8a7a', '#2b0905'], amber: ['#ffbe6b', '#2b1c00'],
+  green: ['#72d496', '#07260a'], teal: ['#62d2c6', '#02251f'], blue: ['#86b2ff', '#04193a'],
+  violet: ['#ad9cff', '#1b0b40'], pink: ['#ff8fb4', '#35061d'],
 };
+// Light or dark clay: "auto" follows the device's own setting. Each device remembers its choice.
+function theme(set) {
+  try { if (set) localStorage.pdTheme = set; } catch (e) {}
+  let t = 'auto'; try { t = localStorage.pdTheme || 'auto'; } catch (e) {}
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#252936' : '#e8e4f3';
+  return t;
+}
+theme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => theme());
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const glyph = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (GLYPHS[n] || GLYPHS.star) + '</svg>';
 

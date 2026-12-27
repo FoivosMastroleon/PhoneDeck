@@ -4,57 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PhoneDeck editor</title>
+<meta name="theme-color" content="#e8e4f3">
 <link rel="icon" href="/app-icon.png">
 <link rel="stylesheet" href="/shared.css">
 <style>
-body { min-height: 100vh; background: var(--body); color: var(--text); font: 15px/1.45 var(--sans); display: grid; grid-template: auto 1fr / minmax(0,1fr) 400px; }
-header { grid-column: 1/3; display: flex; align-items: center; gap: 18px; padding: 12px 22px; background: var(--well); }
-header h1 { font: 700 22px var(--cond); } header .usb { flex: 1; color: var(--quiet); } header .usb.ok { color: #7fd67a; }
+body { min-height: 100vh; background: var(--bg); color: var(--text); font: 15px/1.45 var(--sans); display: grid; grid-template: auto 1fr / minmax(0,1fr) 420px; gap: 0 22px; padding: 0 22px 22px; transition: background .4s, color .4s; }
+header { grid-column: 1/3; display: flex; align-items: center; gap: 16px; margin: 18px 0 22px; padding: 12px 14px 12px 20px; border-radius: 24px; background: var(--bg); box-shadow: var(--raise); }
+header h1 { display: flex; align-items: center; gap: 12px; font: 700 23px var(--cond); }
+header h1::before { content: ""; width: 34px; height: 34px; border-radius: 11px; background: conic-gradient(from 200deg, #ff8a7a, #ffbe6b, #72d496, #62d2c6, #86b2ff, #ad9cff, #ff8fb4, #ff8a7a);
+  box-shadow: inset 3px 3px 6px rgba(255,255,255,.5), inset -3px -3px 6px rgba(0,0,0,.15), 3px 4px 10px var(--lo); }
+header .usb { flex: 1; display: flex; align-items: center; gap: 9px; color: var(--quiet); font-weight: 500; }
+header .usb::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 22%, transparent); }
+header .usb.ok { color: var(--good); } header .usb.ok::before { background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 22%, transparent); }
 button, input, select, textarea { font: inherit; color: inherit; }
-.btn { min-height: 36px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--key); cursor: pointer; }
-.btn:hover { border-color: var(--quiet); } .btn.go { background: #56d0c4; border-color: #56d0c4; color: #02251f; font-weight: 600; } .btn.bad { color: #ffa69e; background: none; }
-:focus-visible { outline: 2px solid #56d0c4; outline-offset: 2px; }
-.stage { padding: 20px 22px 30px; min-width: 0; }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 14px; }
-.tabs button { padding: 8px 14px; border: 0; border-radius: 8px; background: none; color: var(--quiet); font: 500 17px var(--cond); cursor: pointer; }
-.tabs button[aria-current=true] { background: var(--key); color: var(--text); }
-.phone { border-radius: 22px; background: var(--well); padding: 16px; max-width: 980px; }
-.grid { display: grid; gap: 10px; aspect-ratio: 2/1; }
-.grid .key .tape { font-size: 15px; } .grid .key .art svg { max-height: 60px; } .grid .emoji { font-size: 38px; }
-.key.sel { outline: 3px solid #56d0c4; outline-offset: 2px; } .key.over { outline: 3px dashed var(--quiet); }
-.key.empty { background: none; box-shadow: inset 0 0 0 1px #3b4351; color: #7d889a; font-size: 26px; align-items: center; justify-content: center; }
-.key.empty:hover { background: #2a303a; }
-.under { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 16px; color: var(--quiet); }
-.under input[type=number] { width: 64px; }
-.side { background: var(--well); padding: 20px 22px 40px; overflow: auto; max-height: calc(100vh - 60px); position: sticky; top: 0; }
-.side h2 { font: 700 20px/1.2 var(--cond); margin-bottom: 12px; } .side h3 { font: 600 15px var(--sans); margin: 20px 0 8px; }
+.btn { min-height: 40px; padding: 7px 18px; border: 0; border-radius: 14px; background: var(--bg); color: var(--text); font-weight: 600; box-shadow: var(--raise-sm); cursor: pointer; transition: transform .3s var(--spring), box-shadow .2s, color .2s; }
+.btn:hover { color: var(--accent); } .btn:active { box-shadow: var(--sink-sm); transform: scale(.96); transition-duration: .08s; }
+.btn.go { background: var(--accent); color: var(--on-accent); box-shadow: inset 2px 2px 6px rgba(255,255,255,.35), inset -3px -3px 6px rgba(0,0,0,.15), 4px 6px 12px color-mix(in srgb, var(--accent) 45%, transparent), -3px -3px 8px var(--hi); }
+.btn.go:hover { color: var(--on-accent); filter: brightness(1.06); }
+.btn.bad { color: var(--hot); }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 3px; }
+.stage { min-width: 0; }
+.tabs { position: relative; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 22px; }
+.tabs button { padding: 9px 18px; border: 0; border-radius: 16px; background: var(--bg); color: var(--quiet); font: 600 17px var(--cond); cursor: pointer; box-shadow: var(--raise-sm); transition: color .2s, box-shadow .2s, transform .3s var(--spring); }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-current=true] { color: var(--accent); box-shadow: var(--sink-sm); }
+.tabs button:active { transform: scale(.95); }
+/* The phone, as a soft clay device */
+.phone { position: relative; max-width: 1000px; padding: 26px 30px 26px 46px; border-radius: 40px; background: var(--bg); box-shadow: 12px 14px 30px var(--lo), -10px -10px 26px var(--hi), inset 0 0 0 1px var(--edge); }
+.phone::before { content: ""; position: absolute; left: 17px; top: 50%; width: 10px; height: 64px; margin-top: -32px; border-radius: 6px; box-shadow: var(--sink-sm); }
+.grid { display: grid; gap: 16px; aspect-ratio: 2/1; padding: 18px; border-radius: 26px; box-shadow: var(--sink); }
+.grid .key .tape { font-size: 15px; } .grid .key .art svg { max-height: 56px; } .grid .emoji { font-size: 38px; }
+.grid .key { cursor: grab; }
+.grid .key:not(.empty):hover { transform: translateY(-3px) scale(1.02); }
+.key.sel { box-shadow: inset 5px 5px 12px var(--puff-hi), inset -7px -7px 14px var(--puff-lo), 0 0 0 4px var(--bg), 0 0 0 7px var(--accent); transform: scale(1.03); }
+.key.over { box-shadow: 0 0 0 4px var(--bg), 0 0 0 7px var(--quiet); transform: scale(.95); }
+.key.empty { background: none; box-shadow: var(--raise-sm); color: var(--quiet); font-size: 28px; font-weight: 300; align-items: center; justify-content: center; opacity: .75; transition: opacity .2s, transform .3s var(--spring), color .2s; }
+.key.empty:hover { opacity: 1; color: var(--accent); transform: scale(1.04); }
+.key.empty.sel { opacity: 1; color: var(--accent); box-shadow: var(--sink-sm), 0 0 0 3px var(--accent); }
+.under { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; margin-top: 24px; color: var(--quiet); }
+.under label { display: flex; align-items: center; gap: 10px; }
+.under input[type=number] { width: 72px; }
+.side { align-self: start; position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow: auto; padding: 24px 26px 34px; border-radius: 30px; background: var(--bg); box-shadow: var(--raise); scrollbar-width: thin; }
+.side h2 { font: 700 22px/1.2 var(--cond); margin-bottom: 12px; } .side h3 { font: 700 12px var(--sans); color: var(--quiet); text-transform: uppercase; letter-spacing: .08em; margin: 24px 0 10px; }
 .side p { color: var(--quiet); margin: 6px 0 12px; }
-label { display: block; margin: 14px 0; } label > span { display: block; margin-bottom: 5px; color: var(--quiet); }
-input:not([type=range]):not([type=file]), select, textarea { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--body); }
-input[type=range] { width: 100%; accent-color: #56d0c4; }
-.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kinds button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--key); text-align: left; cursor: pointer; line-height: 1.2; }
-.kinds button:hover { background: #414a58; } .kinds svg { width: 24px; flex: none; color: #56d0c4; }
-.list { max-height: 56vh; overflow: auto; margin-top: 10px; }
-.list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
-.list button:hover, .list button:focus-visible { background: var(--key); } .list small { color: var(--quiet); flex: none; }
-.row { display: flex; gap: 8px; flex-wrap: wrap; } .row > input { flex: 1; width: auto; min-width: 0; }
-.swatches { display: flex; gap: 8px; } .swatches button { width: 34px; height: 34px; border: 0; border-radius: 6px; cursor: pointer; } .swatches [aria-pressed=true] { outline: 2px solid var(--text); outline-offset: 2px; }
-.glyphs { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 4px; } .glyphs svg { display: block; width: 100%; } .glyphs button { min-width: 0; aspect-ratio: 1; padding: 7px; border: 0; border-radius: 6px; background: none; cursor: pointer; }
-.glyphs button:hover, .glyphs [aria-pressed=true] { background: var(--key); }
-.note { position: fixed; left: 24px; bottom: 24px; padding: 12px 18px; border-radius: 10px; background: #e9edf3; color: #1d2129; max-width: 60ch; } .note.err { background: #ffe1de; color: #3a0a05; }
+label { display: block; margin: 16px 0; } label > span { display: block; margin-bottom: 7px; color: var(--quiet); font-weight: 500; }
+input:not([type=range]):not([type=file]):not([type=checkbox]), select, textarea { width: 100%; min-height: 42px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--bg); box-shadow: var(--sink-sm); transition: box-shadow .2s; }
+input:not([type=range]):not([type=file]):focus, select:focus, textarea:focus { outline: 0; box-shadow: var(--sink-sm), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+select { cursor: pointer; }
+input[type=file] { color: var(--quiet); } input[type=file]::file-selector-button { margin-right: 12px; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--bg); color: var(--text); font-weight: 600; box-shadow: var(--raise-sm); cursor: pointer; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=checkbox] { accent-color: var(--accent); width: 18px; height: 18px; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kinds button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border: 0; border-radius: 18px; background: var(--bg); box-shadow: var(--raise-sm); text-align: left; cursor: pointer; line-height: 1.2; font-weight: 500; transition: transform .3s var(--spring), box-shadow .2s; }
+.kinds button:hover { transform: translateY(-2px); } .kinds button:active { box-shadow: var(--sink-sm); transform: scale(.97); }
+.kinds svg { width: 34px; height: 34px; padding: 7px; flex: none; border-radius: 11px; color: #fff; background: var(--accent); box-shadow: inset 2px 2px 4px rgba(255,255,255,.35), inset -2px -2px 4px rgba(0,0,0,.15); }
+.kinds button:nth-child(8n+2) svg { background: #ff8a7a; } .kinds button:nth-child(8n+3) svg { background: #ffbe6b; } .kinds button:nth-child(8n+4) svg { background: #72d496; }
+.kinds button:nth-child(8n+5) svg { background: #62d2c6; } .kinds button:nth-child(8n+6) svg { background: #86b2ff; } .kinds button:nth-child(8n+7) svg { background: #ff8fb4; } .kinds button:nth-child(8n) svg { background: #a3adc2; }
+.list { max-height: 56vh; overflow: auto; margin-top: 12px; padding: 6px; border-radius: 18px; box-shadow: var(--sink-sm); }
+.list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+.list button:hover, .list button:focus-visible { background: var(--bg); box-shadow: var(--raise-sm); } .list small { color: var(--quiet); flex: none; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; } .row > input { flex: 1; width: auto; min-width: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 12px; } .swatches button { width: 38px; height: 38px; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 2px 2px 5px rgba(255,255,255,.45), inset -3px -3px 6px rgba(0,0,0,.14), 3px 4px 8px var(--lo), -2px -2px 6px var(--hi); transition: transform .3s var(--spring); }
+.swatches button:hover { transform: scale(1.1); } .swatches [aria-pressed=true] { transform: scale(1.1); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+.glyphs { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 8px; } .glyphs svg { display: block; width: 100%; } .glyphs button { min-width: 0; aspect-ratio: 1; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--text); cursor: pointer; transition: box-shadow .2s, color .2s; }
+.glyphs button:hover { box-shadow: var(--raise-sm); } .glyphs [aria-pressed=true] { box-shadow: var(--sink-sm); color: var(--accent); }
+.note { position: fixed; left: 24px; bottom: 24px; padding: 14px 20px 14px 46px; border-radius: 18px; background: var(--bg); color: var(--text); max-width: 60ch; box-shadow: var(--raise), 0 16px 34px -12px rgba(0,0,0,.3); animation: notein .45s var(--spring); }
+.note::before { content: "✓"; position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: var(--good); color: #fff; font: 800 13px/22px var(--sans); text-align: center; }
+.note.err::before { content: "!"; background: var(--hot); }
+@keyframes notein { from { opacity: 0; transform: translateY(16px) scale(.92); } }
 .gate { padding: 60px 24px; max-width: 34em; }
-@media (max-width: 1000px) { body { display: block; } .side { max-height: none; position: static; } }
+.themeb { min-width: 108px; }
+@media (max-width: 1000px) { body { display: block; } .side { max-height: none; position: static; margin-top: 24px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<header><h1>PhoneDeck</h1><div class="usb" id="usb">Looking for the phone</div><button class="btn" id="obsBtn">OBS settings</button></header>
+<header><h1>PhoneDeck</h1><div class="usb" id="usb">Looking for the phone</div><button class="btn themeb" id="themeb"></button><button class="btn" id="obsBtn">OBS settings</button></header>
 <main class="stage">
   <div class="tabs" id="tabs"></div>
   <div class="phone"><div class="grid" id="grid"></div></div>
   <div class="under">
-    <label style="margin:0">Columns <input type="number" id="cols" min="2" max="8"></label>
-    <label style="margin:0">Rows <input type="number" id="rows" min="1" max="6"></label>
+    <label style="margin:0"><span style="margin:0">Columns</span> <input type="number" id="cols" min="2" max="8"></label>
+    <label style="margin:0"><span style="margin:0">Rows</span> <input type="number" id="rows" min="1" max="6"></label>
     <span>Drag buttons to move them. Changes show on the phone within a second.</span>
   </div>
 </main>
@@ -67,6 +98,10 @@ let token = location.hash.slice(1);
 try { if (token) localStorage.setItem('token', token); else token = localStorage.getItem('token') || ''; } catch (e) {}
 if (location.hash) history.replaceState(null, '', '/edit');
 let cfg, page, slot = null, cache = {}, noteTimer, capture = null;
+const THEMES = { auto: '◐  Auto', light: '☀  Light', dark: '☾  Dark' };
+function themeBtn(t) { $('themeb').textContent = THEMES[t]; $('themeb').title = 'Light or dark look for this editor (the phone has its own button)'; }
+themeBtn(theme());
+$('themeb').onclick = () => { const order = ['auto', 'light', 'dark']; themeBtn(theme(order[(order.indexOf(theme()) + 1) % 3])); };
 
 async function api(path, body) {
   let r;
