@@ -125,7 +125,7 @@ const side = html => { capture = null; $('side').innerHTML = html; $('side').scr
 function idle() { side('<h2>Pick a spot</h2><p>Click an empty square to add a button, or an existing button to change it.</p>'); }
 
 const KINDS = [['apps', 'app', 'Program'], ['games', 'gamepad', 'Steam or Epic game'], ['url', 'globe', 'Website'], ['sound', 'music', 'Sound (mp3, wav)'], ['file', 'file', 'File'], ['folder', 'folder', 'Folder on the PC'],
-  ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['browser', 'tabs', 'Browser remote (tabs, mouse)'], ['page', 'star', 'Go to a page']];
+  ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['browser', 'tabs', 'Browser remote (tabs, mouse)'], ['screenshot', 'shot', 'Screenshot (screen under the mouse)'], ['page', 'star', 'Go to a page']];
 const VOICE = { phrase: 'stop typing', lang: '' };
 const BROWSER_LIST = [{ name: 'Chrome', b: 'chrome', u: 'https://www.google.com/chrome/' }, { name: 'Edge', b: 'msedge', u: 'https://www.microsoft.com/edge' }, { name: 'Brave', b: 'brave', u: 'https://brave.com/' }];
 const VOICE_START = [{ name: 'Search YouTube, Google...', source: 'Opens the results for what you say', w: 'search' }, { name: 'New note in Notepad', source: 'Saves it when you finish', w: 'note' }, { name: 'Type into a program', source: 'Claude, Word, Discord...', w: 'app' }, { name: 'Type wherever the cursor is', source: 'Any window in front', w: 'here' }];
@@ -190,6 +190,7 @@ async function start(kind) {
     else if (kind === 'text') { place(mk('Text', 'text', 'slate', { type: 'text', target: '' })); $('target').focus(); }
     else if (kind === 'media') picker('Media and volume', MEDIA_LIST.map(m => ({ name: m[0], m })).concat([{ name: 'Stop all sounds', stop: 1 }]), x => place(x.stop ? mk('Stop sounds', 'stop', 'pink', { type: 'stopsounds' }) : mk(x.m[0], x.m[1], 'teal', { type: 'media', target: x.m[2] })));
     else if (kind === 'editing') picker('Video editing', Object.keys(EDITING).flatMap(app => EDITING[app].map(m => ({ name: m[0] + ' (' + app + ')', source: m[2], m }))), x => place(mk(x.m[0], x.m[1], 'amber', { type: 'hotkey', target: x.m[2] })));
+    else if (kind === 'screenshot') place(mk('Screenshot', 'shot', 'slate', { type: 'screenshot' }));
     else if (kind === 'browser') picker('Which browser?', BROWSER_LIST, x => withIcon(mk(x.name, 'tabs', 'blue', { type: 'browser', target: x.b }), { url: x.u }));
     else if (kind === 'voice') picker('Voice typing', VOICE_START, async x => {
       if (x.w === 'search') return picker('Search where?', SEARCHES.map(s => ({ name: s[0], source: '', s })), y => withIcon(mk(y.s[0] + ' search', 'mic', 'red', Object.assign({ type: 'voice', target: '', search: y.s[1], finish: 'none' }, VOICE)), { url: y.s[1] }));
@@ -211,7 +212,7 @@ async function start(kind) {
   } catch (e) { note(e.message, true); if (still()) chooser(); }
 }
 
-const WHAT = { open: 'Opens', url: 'Website', sound: 'Plays', hotkey: 'Keys', text: 'Text to type', media: 'Media key', obs: 'OBS', page: 'Goes to page', stopsounds: 'Stops all sounds', voice: 'Voice typing', browser: 'Browser remote' };
+const WHAT = { open: 'Opens', url: 'Website', sound: 'Plays', hotkey: 'Keys', text: 'Text to type', media: 'Media key', obs: 'OBS', page: 'Goes to page', stopsounds: 'Stops all sounds', voice: 'Voice typing', browser: 'Browser remote', screenshot: 'Screenshot' };
 function inspect() {
   const k = K(), a = k.action, i = k.icon;
   let act = '';
@@ -233,6 +234,7 @@ function inspect() {
       '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language (or e.g. en-US, el-GR)" spellcheck="false"></label>' +
       '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>';
   }
+  if (a.type === 'screenshot') act = '<p>Takes a picture of the whole screen the mouse pointer is on (only that monitor), saves it in Pictures\\Screenshots and copies it, so Ctrl+V pastes it.</p>';
   if (a.type === 'browser') act = '<label><span>Browser</span><select id="vbrowser">' + BROWSER_LIST.map(x => '<option value="' + x.b + '"' + (x.b === (a.target || 'chrome') ? ' selected' : '') + '>' + x.name + '</option>').join('') + '</select></label>' +
     '<p>Tap the button on the phone to get a remote screen: the browser\'s open tabs on one side (tap one to switch to it, tap × to close it) and a touchpad on the other that moves the mouse, clicks and scrolls. Keys like Back and Reload only go to the browser.</p>';
   if (a.type === 'hotkey') act ='<label><span>Keys</span><div class="row"><input id="target" value="' + esc(a.target) + '" placeholder="Ctrl+Shift+S" spellcheck="false"><button class="btn" id="rec">Record</button></div></label><p>The keys go to whichever program is in front on the PC.</p>';
@@ -276,7 +278,7 @@ function inspect() {
   $('pic').onchange = async e => { try { k.icon = { type: 'img', v: await upload(e.target.files[0]), cover: true }; redo(); } catch (x) { note(x.message, true); } };
   if ($('test')) $('test').onclick = async () => {
     const pg = page, at = slot; await saving;
-    const go = async () => { try { await api('/api/press', { page: pg, slot: at }); } catch (e) { note(e.message, true); } };
+    const go = async () => { try { const r = await api('/api/press', { page: pg, slot: at }); if (r.message) note(r.message); } catch (e) { note(e.message, true); } };
     if (a.type === 'hotkey' || a.type === 'text') { note('Click into the program you want. Pressing in 3 seconds.'); setTimeout(go, 3000); } else go();
   };
   $('change').onclick = chooser;

@@ -64,6 +64,12 @@ Add a button with **Browser remote** (Chrome, Edge or Brave). Tap it on the phon
 PhoneDeck reads the tab names through Windows' accessibility interface, using a hidden PowerShell
 window that closes after five quiet minutes. The tab names only go to the phone over the cable.
 
+## Screenshots
+
+Add a button with **Screenshot (screen under the mouse)**. It takes a picture of the whole monitor
+the mouse pointer is on (only that one, even with several monitors), saves it in
+`Pictures\Screenshots` and copies it, so Ctrl+V pastes it.
+
 ## OBS
 
 OBS 28 or newer: Tools > WebSocket Server Settings > Enable. Copy the password into

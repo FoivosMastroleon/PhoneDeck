@@ -22,6 +22,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 import zipfile
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -597,6 +598,8 @@ def run_action(a, app):
         raise ValueError("Voice typing starts from the phone: tap the button there.")
     elif t == "browser":
         raise ValueError("The browser remote opens on the phone: tap the button there.")
+    elif t == "screenshot":
+        return screenshot()
     else:
         raise ValueError("Unknown button type: " + t)
 
@@ -1311,6 +1314,162 @@ class Voice:
         return {"message": msg}
 
 
+# ------------------------------------------------------------- screenshots
+
+def known_folder(guid):
+    """A Windows special folder (Pictures, Screenshots...) by its id, or None."""
+    if not WIN:
+        return None
+    import uuid
+    g = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(guid).bytes_le)
+    p = ctypes.c_wchar_p()
+    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(p)) != 0:
+        return None
+    try:
+        return Path(p.value)
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(p)
+
+
+def screenshots_dir():
+    d = known_folder("b7bede81-df94-4682-a7d8-57a52620b86f")  # the folder Win+PrintScreen uses
+    if not d:
+        d = (known_folder("33e28130-4e1e-4676-835a-98395c3bc3bb") or Path.home() / "Pictures") / "Screenshots"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def png_bytes(w, h, bgra):
+    rgb = bytearray(w * h * 3)
+    rgb[0::3], rgb[1::3], rgb[2::3] = bgra[2::4], bgra[1::4], bgra[0::4]
+    row = w * 3
+    raw = b"".join(b"\x00" + rgb[i:i + row] for i in range(0, len(rgb), row))
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data +
+                struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+if WIN:
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", W.DWORD), ("rcMonitor", W.RECT), ("rcWork", W.RECT),
+                    ("dwFlags", W.DWORD)]
+
+    class BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [("biSize", W.DWORD), ("biWidth", W.LONG), ("biHeight", W.LONG),
+                    ("biPlanes", W.WORD), ("biBitCount", W.WORD), ("biCompression", W.DWORD),
+                    ("biSizeImage", W.DWORD), ("biXPelsPerMeter", W.LONG),
+                    ("biYPelsPerMeter", W.LONG), ("biClrUsed", W.DWORD), ("biClrImportant", W.DWORD)]
+
+    _CursorPos = _fn(user32.GetCursorPos, W.BOOL, ctypes.POINTER(W.POINT))
+    _MonitorAt = _fn(user32.MonitorFromPoint, W.HMONITOR, W.POINT, W.DWORD)
+    _MonitorInfo = _fn(user32.GetMonitorInfoW, W.BOOL, W.HMONITOR, ctypes.POINTER(MONITORINFO))
+    _DpiContext = _fn(user32.SetThreadDpiAwarenessContext, ctypes.c_void_p, ctypes.c_void_p)
+    _GetDC = _fn(user32.GetDC, W.HDC, W.HWND)
+    _ReleaseDC = _fn(user32.ReleaseDC, ctypes.c_int, W.HWND, W.HDC)
+    _MemDC = _fn(gdi32.CreateCompatibleDC, W.HDC, W.HDC)
+    _NewBitmap = _fn(gdi32.CreateCompatibleBitmap, W.HBITMAP, W.HDC, ctypes.c_int, ctypes.c_int)
+    _Select = _fn(gdi32.SelectObject, W.HGDIOBJ, W.HDC, W.HGDIOBJ)
+    _BitBlt = _fn(gdi32.BitBlt, W.BOOL, W.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                  ctypes.c_int, W.HDC, ctypes.c_int, ctypes.c_int, W.DWORD)
+    _DIBits = _fn(gdi32.GetDIBits, ctypes.c_int, W.HDC, W.HBITMAP, W.UINT, W.UINT,
+                  ctypes.c_void_p, ctypes.POINTER(BITMAPINFOHEADER), W.UINT)
+    _DeleteObject = _fn(gdi32.DeleteObject, W.BOOL, W.HGDIOBJ)
+    _DeleteDC = _fn(gdi32.DeleteDC, W.BOOL, W.HDC)
+    _OpenClip = _fn(user32.OpenClipboard, W.BOOL, W.HWND)
+    _EmptyClip = _fn(user32.EmptyClipboard, W.BOOL)
+    _SetClip = _fn(user32.SetClipboardData, W.HANDLE, W.UINT, W.HANDLE)
+    _CloseClip = _fn(user32.CloseClipboard, W.BOOL)
+    _GAlloc = _fn(kernel32.GlobalAlloc, W.HGLOBAL, W.UINT, ctypes.c_size_t)
+    _GLock = _fn(kernel32.GlobalLock, ctypes.c_void_p, W.HGLOBAL)
+    _GUnlock = _fn(kernel32.GlobalUnlock, W.BOOL, W.HGLOBAL)
+    _GFree = _fn(kernel32.GlobalFree, W.HGLOBAL, W.HGLOBAL)
+
+    def grab_screen_under_mouse():
+        """(width, height, BGRA bytes) of the whole monitor the mouse pointer is on, in real pixels."""
+        old = _DpiContext(ctypes.c_void_p(-4))  # per-monitor aware: no blurry scaling
+        try:
+            pt = W.POINT()
+            _CursorPos(ctypes.byref(pt))
+            info = MONITORINFO()
+            info.cbSize = ctypes.sizeof(MONITORINFO)
+            _MonitorInfo(_MonitorAt(pt, 2), ctypes.byref(info))  # 2: the nearest monitor
+            r = info.rcMonitor
+            x, y, w, h = r.left, r.top, r.right - r.left, r.bottom - r.top
+            screen = _GetDC(None)
+            mem = _MemDC(screen)
+            bmp = _NewBitmap(screen, w, h)
+            try:
+                before = _Select(mem, bmp)
+                ok = _BitBlt(mem, 0, 0, w, h, screen, x, y, 0x40CC0020)  # SRCCOPY | CAPTUREBLT
+                _Select(mem, before)
+                head = BITMAPINFOHEADER(40, w, -h, 1, 32, 0, 0, 0, 0, 0, 0)  # top-down rows
+                buf = ctypes.create_string_buffer(w * h * 4)
+                if not ok or _DIBits(mem, bmp, 0, h, buf, ctypes.byref(head), 0) != h:
+                    raise OSError("Windows did not allow the screenshot.")
+                return w, h, buf.raw
+            finally:
+                _DeleteObject(bmp)
+                _DeleteDC(mem)
+                _ReleaseDC(None, screen)
+        finally:
+            if old:
+                _DpiContext(old)
+
+    def copy_image(w, h, bgra):
+        """Puts the picture on the clipboard, so Ctrl+V pastes it like after PrintScreen."""
+        row = w * 3
+        pad = (4 - row % 4) % 4
+        bgr = bytearray(w * h * 3)
+        bgr[0::3], bgr[1::3], bgr[2::3] = bgra[0::4], bgra[1::4], bgra[2::4]
+        rows = [bytes(bgr[i:i + row]) + b"\x00" * pad for i in range(0, len(bgr), row)]
+        rows.reverse()  # clipboard pictures are stored bottom row first
+        data = bytes(BITMAPINFOHEADER(40, w, h, 1, 24, 0, 0, 0, 0, 0, 0)) + b"".join(rows)
+        for _ in range(10):  # another program may have the clipboard open for a moment
+            if _OpenClip(None):
+                break
+            time.sleep(0.05)
+        else:
+            raise OSError("clipboard busy")
+        try:
+            _EmptyClip()
+            mem = _GAlloc(0x0002, len(data))  # GMEM_MOVEABLE
+            if not mem:
+                raise OSError("no memory")
+            ctypes.memmove(_GLock(mem), data, len(data))
+            _GUnlock(mem)
+            if not _SetClip(8, mem):  # CF_DIB
+                _GFree(mem)
+                raise OSError("clipboard refused")
+        finally:
+            _CloseClip()
+
+
+def screenshot():
+    if not WIN:
+        raise ValueError("Screenshots work on Windows only.")
+    w, h, bgra = grab_screen_under_mouse()
+    folder = screenshots_dir()
+    f = folder / time.strftime("Screenshot %Y-%m-%d %H%M%S.png")
+    n = 2
+    while f.exists():
+        f = folder / (time.strftime("Screenshot %Y-%m-%d %H%M%S") + " (%d).png" % n)
+        n += 1
+    f.write_bytes(png_bytes(w, h, bgra))
+    try:
+        copy_image(w, h, bgra)
+        copied = " and copied (Ctrl+V to paste)"
+    except OSError:
+        copied = ""
+    log("Screenshot saved:", f)
+    return "Screenshot saved in %s%s." % (folder.name, copied)
+
+
 # ---------------------------------------------- browser remote (tabs, mouse)
 
 BROWSERS = {"chrome": ("chrome.exe", "Chrome"), "msedge": ("msedge.exe", "Edge"),
@@ -1736,8 +1895,8 @@ class Handler(BaseHTTPRequestHandler):
                 a = app.store.action(req["page"], req["slot"])
                 if not a:
                     raise ValueError("That button no longer exists")
-                run_action(a, app)
-                return self.reply(200, {"ok": True})
+                msg = run_action(a, app)
+                return self.reply(200, {"ok": True, "message": msg} if msg else {"ok": True})
             if path == "/api/close":
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "open":

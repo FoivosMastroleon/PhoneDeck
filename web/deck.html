@@ -181,7 +181,7 @@ async function press(el) {
   if (a.type === 'page') return go(a.target);
   if (a.type === 'voice') return startVoice(el);
   if (a.type === 'browser') return startRemote(el);
-  try { await api('/api/press', { page, slot: el.dataset.slot }); }
+  try { const r = await api('/api/press', { page, slot: el.dataset.slot }); if (r.message) say(r.message, true); }
   catch (e) { oops(el, e); }
 }
 
