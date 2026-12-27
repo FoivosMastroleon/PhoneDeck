@@ -53,6 +53,32 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .vbtns { display: flex; gap: 10px; justify-content: flex-end; }
 .vbtns button { min-height: 56px; min-width: 120px; padding: 0 22px; border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 19px var(--cond); }
 .vbtns .go { background: #7fd67a; border-color: #7fd67a; color: #07260a; min-width: 180px; }
+.remote { position: fixed; inset: 0; z-index: 5; display: flex; gap: 10px; padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  background: var(--body); touch-action: none; }
+.rside { flex: 0 0 38%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rhead { display: flex; align-items: center; gap: 8px; font: 700 21px/1.2 var(--cond); }
+.rhead b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.remote button { border: 1px solid var(--edge); border-radius: 9px; background: none; color: var(--text); font: 600 16px/1.1 var(--cond); }
+.rhead button { min-height: 44px; padding: 0 16px; }
+.rwins { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.rwins button { flex: none; min-height: 38px; padding: 0 12px; font-size: 15px; color: var(--quiet); }
+.rwins button[aria-pressed=true] { background: var(--well); color: var(--text); border-color: var(--text); }
+.rlist { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 5px; }
+.rlist .rtab { flex: none; display: flex; align-items: center; min-height: 50px; padding: 0 0 0 12px; border-color: transparent; background: var(--well); text-align: left; font: 500 16px/1.25 var(--sans); }
+.rtab span:first-child { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rlist .rtab.on { background: #3d4757; box-shadow: inset 4px 0 0 #7fd67a; font-weight: 600; }
+.rtab .rx { flex: none; display: flex; align-items: center; justify-content: center; width: 50px; align-self: stretch; color: var(--quiet); font-size: 22px; }
+.rnote { color: var(--quiet); font: 500 17px/1.45 var(--sans); padding: 8px 2px; }
+.rlist .ropen { flex: none; min-height: 52px; background: #7fd67a; border-color: #7fd67a; color: #07260a; }
+.rrow { display: flex; gap: 6px; } .rrow button { flex: 1; min-height: 46px; padding: 0 4px; }
+.rmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rpad { position: relative; flex: 1; min-height: 0; border-radius: 12px; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
+.rpad p { position: absolute; left: 14px; right: 64px; bottom: 10px; color: #6b7484; font: 500 14px/1.35 var(--sans); pointer-events: none; }
+.rscroll { position: absolute; top: 0; right: 0; bottom: 0; width: 52px; border-left: 1px dashed var(--edge);
+  background: repeating-linear-gradient(transparent 0 22px, rgba(255,255,255,.06) 22px 24px); }
+.rpad.active { box-shadow: inset 0 0 0 2px #7fd67a; }
+.remote .rclick { flex: 2; background: #3d4757; } .remote .held { background: #7fd67a; color: #07260a; }
+@media (orientation: portrait) { .remote { flex-direction: column; } .rside { flex: 0 0 42%; } }
 @media (orientation: portrait) {
   body { flex-direction: column; }
   .rail { width: auto; flex-direction: row; align-items: flex-start; padding: 8px 8px 0; }
@@ -73,6 +99,19 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
   <div class="vtext" id="vtext"><span id="vsaid"></span><span class="int" id="vint"></span></div>
   <div class="vhint" id="vhint" role="status"></div>
   <div class="vbtns"><button id="vcancel">Cancel</button><button class="go" id="vok">Done</button></div>
+</div>
+<div class="remote" id="remote" hidden>
+  <section class="rside">
+    <div class="rhead"><b id="rname">Chrome</b><button id="rdone">Close</button></div>
+    <div class="rwins" id="rwins"></div>
+    <div class="rlist" id="rlist"></div>
+    <div class="rrow"><button data-key="newtab">+ New tab</button><button data-key="reopen">Reopen tab</button></div>
+  </section>
+  <section class="rmain">
+    <div class="rpad" id="rpad"><p>Drag to move the pointer. Tap to click, two-finger tap to right-click. Drag the striped edge, or two fingers, to scroll.</p><div class="rscroll" id="rscroll"></div></div>
+    <div class="rrow"><button class="rclick" id="rleft">Click (hold to drag)</button><button id="rright">Right-click</button><button data-key="back">‹ Back</button><button data-key="forward">Fwd ›</button><button data-key="reload">⟳</button></div>
+    <div class="rrow"><button data-key="left">←</button><button data-key="up">↑</button><button data-key="down">↓</button><button data-key="right">→</button><button data-key="space">Space</button><button data-key="enter">Enter</button></div>
+  </section>
 </div>
 <div class="say" id="say" role="status" hidden></div>
 <div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
@@ -141,6 +180,7 @@ async function press(el) {
   if (navigator.vibrate) navigator.vibrate(12);
   if (a.type === 'page') return go(a.target);
   if (a.type === 'voice') return startVoice(el);
+  if (a.type === 'browser') return startRemote(el);
   try { await api('/api/press', { page, slot: el.dataset.slot }); }
   catch (e) { oops(el, e); }
 }
@@ -298,6 +338,123 @@ async function finish(cancel) {
 function closeVoice() { if (V) { V.on = false; try { V.rec && V.rec.abort(); } catch (e) {} } V = null; $('voice').hidden = true; }
 $('vok').onclick = () => { if (V && V.id) finish(false); else closeVoice(); };
 $('vcancel').onclick = () => { if (V && V.id) finish(true); else closeVoice(); };
+/* ---------- browser remote: the tabs on the left, a touchpad on the right ---------- */
+const BNAME = { chrome: 'Chrome', msedge: 'Edge', brave: 'Brave' };
+const SENS = 1.6, WHEEL = 3;  // pointer speed, scroll speed
+let R = null;
+function startRemote(el) {
+  R = { page, slot: el.dataset.slot, name: BNAME[el._k.action.target] || 'Chrome', win: null, wins: [], shown: '', timer: null,
+    q: [], busy: false, ax: 0, ay: 0, down: false, lastOn: null };
+  $('rname').textContent = el._k.label || R.name;
+  $('rwins').innerHTML = ''; $('rlist').innerHTML = '<p class="rnote">Reading the tabs...</p>';
+  $('remote').hidden = false; loadTabs();
+}
+function closeRemote() {
+  if (!R) return;
+  if (R.down) api('/api/remote', { page: R.page, slot: R.slot, op: 'up' }).catch(() => {});
+  clearTimeout(R.timer); R = null; $('remote').hidden = true; $('rleft').classList.remove('held');
+}
+const rapi = (body, me = R) => api('/api/remote', Object.assign({ page: me.page, slot: me.slot }, body));
+async function loadTabs() {
+  const me = R; if (!me) return;
+  clearTimeout(me.timer);
+  try { const r = await rapi({ op: 'tabs' }, me); if (R === me) drawTabs(r.wins); }
+  catch (e) { if (R === me) { me.shown = ''; $('rwins').innerHTML = ''; $('rlist').innerHTML = '<p class="rnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; } }
+  if (R === me) { clearTimeout(me.timer); me.timer = setTimeout(loadTabs, document.hidden ? 6000 : 1500); }
+}
+function drawTabs(wins) {
+  R.wins = wins;
+  if (!wins.length) {
+    R.shown = ''; $('rwins').innerHTML = '';
+    $('rlist').innerHTML = '<p class="rnote">' + R.name + ' is not open on the PC.</p><button class="ropen" data-open>Open ' + R.name + '</button>';
+    return;
+  }
+  if (!wins.some(w => w.id === R.win)) R.win = (wins.find(w => w.front) || wins[0]).id;
+  const w = wins.find(x => x.id === R.win), sig = JSON.stringify([wins.map(x => x.id + ':' + x.tabs.length), R.win, w.tabs]);
+  if (sig === R.shown) return;  // nothing changed: keep the list (and where it is scrolled) as it is
+  R.shown = sig;
+  $('rwins').innerHTML = wins.length < 2 ? '' : wins.map((x, i) => '<button data-win="' + x.id + '" aria-pressed="' + (x.id === R.win) + '">Window ' + (i + 1) + ' (' + x.tabs.length + ')</button>').join('');
+  $('rlist').innerHTML = w.tabs.map((t, i) => '<button class="rtab' + (t.on ? ' on' : '') + '" data-tab="' + i + '"><span>' + (esc(t.t) || 'New tab') + '</span><span class="rx" data-x aria-label="Close this tab">×</span></button>').join('');
+  const on = w.tabs.findIndex(t => t.on), key = R.win + ':' + on;
+  if (on >= 0 && key !== R.lastOn) { R.lastOn = key; const b = $('rlist').children[on]; if (b) b.scrollIntoView({ block: 'nearest' }); }
+}
+async function rdo(body, el) {
+  const me = R; if (!me) return;
+  if (navigator.vibrate) navigator.vibrate(10);
+  try { await rapi(Object.assign({ win: me.win }, body), me); } catch (e) { if (R === me) oops(el, e); return false; }
+  return true;
+}
+$('rlist').addEventListener('click', async e => {
+  if (!R) return;
+  if (e.target.closest('[data-open]')) { await rdo({ op: 'open' }); return setTimeout(loadTabs, 1500); }
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  $('rlist').querySelectorAll('.rtab.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  const ok = await rdo({ op: 'select', tab: +b.dataset.tab }, b);
+  if (ok && e.target.closest('[data-x]')) await rdo({ op: 'key', key: 'closetab' }, b);  // switch to it, then close it
+  if (R) { R.shown = ''; loadTabs(); }
+});
+$('rwins').addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b && R) { R.win = +b.dataset.win; drawTabs(R.wins); } });
+$('remote').addEventListener('click', async e => {
+  const b = e.target.closest('[data-key]'); if (!b || !R) return;
+  if (await rdo({ op: 'key', key: b.dataset.key }, b) && /tab|reload/.test(b.dataset.key) && R) setTimeout(loadTabs, 400);
+});
+$('rdone').onclick = closeRemote;
+
+// The touchpad: moves are added up and sent one request at a time, so nothing piles up on a slow cable.
+function send(op) {
+  if (!R) return;
+  const q = R.q, last = q[q.length - 1];
+  if (last && last.op === op.op && (op.op === 'move' || op.op === 'wheel')) { last.dx += op.dx; last.dy += op.dy; } else q.push(op);
+  flush();
+}
+async function flush() {
+  const me = R; if (!me || me.busy) return;
+  me.busy = true;
+  while (R === me && me.q.length) {
+    const op = me.q.shift();
+    try { await rapi(op, me); } catch (e) { me.q.length = 0; if (R === me) oops(null, e); break; }
+  }
+  me.busy = false;
+}
+function move(dx, dy) {
+  R.ax += dx; R.ay += dy;
+  const x = Math.trunc(R.ax), y = Math.trunc(R.ay);
+  R.ax -= x; R.ay -= y;
+  if (x || y) send({ op: 'move', dx: x, dy: y });
+}
+const pad = $('rpad'), fingers = new Map();
+let G = null;
+pad.addEventListener('pointerdown', e => {
+  if (!R) return;
+  e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {}
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 1) G = { t: performance.now(), last: performance.now(), moved: 0, two: false, strip: e.target === $('rscroll'), lead: e.pointerId };
+  else if (G) G.two = true;
+  pad.classList.add('active');
+});
+pad.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId); if (!f || !G || !R) return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
+  G.moved += Math.abs(dx) + Math.abs(dy);
+  if (G.two || G.strip) { if (e.pointerId === G.lead) send({ op: 'wheel', dx: Math.round(-dx * WHEEL), dy: Math.round(dy * WHEEL) }); return; }
+  const now = performance.now(), v = Math.hypot(dx, dy) / Math.max(1, now - G.last); G.last = now;
+  const gain = SENS * (1 + Math.min(2, v * 1.2));  // faster swipes go further, slow ones stay precise
+  move(dx * gain, dy * gain);
+});
+['pointerup', 'pointercancel'].forEach(n => pad.addEventListener(n, e => {
+  if (!fingers.delete(e.pointerId) || !G) return;
+  if (e.pointerId === G.lead && fingers.size) G.lead = fingers.keys().next().value;
+  if (fingers.size) return;
+  const quick = performance.now() - G.t < 300 && n === 'pointerup';
+  if (quick && !G.strip && G.moved < (G.two ? 20 : 10)) { if (navigator.vibrate) navigator.vibrate(8); send({ op: G.two ? 'right' : 'click' }); }
+  G = null; pad.classList.remove('active');
+}));
+const left = $('rleft');
+left.addEventListener('pointerdown', e => { if (!R) return; e.preventDefault(); try { left.setPointerCapture(e.pointerId); } catch (x) {} R.down = true; left.classList.add('held'); if (navigator.vibrate) navigator.vibrate(8); send({ op: 'down' }); });
+['pointerup', 'pointercancel'].forEach(n => left.addEventListener(n, () => { if (!R || !R.down) return; R.down = false; left.classList.remove('held'); send({ op: 'up' }); }));
+$('rright').onclick = () => { if (navigator.vibrate) navigator.vibrate(8); send({ op: 'right' }); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && R) loadTabs(); });
+
 $('pages').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.id); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 

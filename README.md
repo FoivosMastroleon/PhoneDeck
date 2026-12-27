@@ -50,6 +50,20 @@ When a program you opened with a button has a window open, an **X** shows in the
 button. Tap the X to close it like its own X button (it may ask you to save). Hold the X for a
 second to force it closed, like End task in Task Manager.
 
+## Browser remote (Chrome tabs and a touchpad)
+
+Add a button with **Browser remote** (Chrome, Edge or Brave). Tap it on the phone to get:
+
+- **The open tabs** on the left. Tap one to switch to it, tap **×** to close it. If you have more
+  than one browser window, pick it at the top.
+- **A touchpad** on the right. Drag to move the mouse pointer, tap to click, tap with two fingers
+  to right-click. Drag two fingers, or the striped edge, to scroll. Hold **Click** to drag things.
+- **Keys**: Back, Forward, Reload, New tab, Reopen tab, arrows, Space and Enter. These only ever
+  go to the browser: if another window is in front, the browser is brought forward first.
+
+PhoneDeck reads the tab names through Windows' accessibility interface, using a hidden PowerShell
+window that closes after five quiet minutes. The tab names only go to the phone over the cable.
+
 ## OBS
 
 OBS 28 or newer: Tools > WebSocket Server Settings > Enable. Copy the password into

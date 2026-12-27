@@ -140,6 +140,9 @@ class Store:
                                      finish=a.get("finish", "none"),
                                      where="search" if a.get("search") else
                                      "note" if t == "note" else "app" if t else "here")
+                    if a["type"] == "browser":
+                        b = a.get("target") or "chrome"
+                        shown["target"] = b if b in BROWSERS else "chrome"
                     keys[slot] = {"label": k["label"], "icon": k["icon"],
                                   "color": k["color"], "action": shown}
                 pages.append({"id": p["id"], "name": p["name"], "keys": keys})
@@ -246,7 +249,19 @@ if WIN:
                 send_inputs([(0, u, 4) for u in units] + [(0, u, 6) for u in units])
             time.sleep(gap)
         time.sleep(0.1)
+
+    def send_mouse(flags, dx=0, dy=0, data=0):
+        """flags: 1 move (relative), 2/4 left down/up, 8/16 right down/up, 0x800 wheel, 0x1000 sideways."""
+        i = INPUT()
+        i.type = 0
+        i.u.mi = MOUSEINPUT(int(dx), int(dy), int(data) & 0xFFFFFFFF, flags, 0, 0)
+        if user32.SendInput(1, ctypes.byref(i), ctypes.sizeof(INPUT)) != 1:
+            raise OSError("Windows blocked the mouse. If the program under it runs as "
+                          "administrator, start PhoneDeck as administrator too.")
 else:
+    def send_mouse(flags, dx=0, dy=0, data=0):
+        log("(not Windows) mouse", flags, dx, dy, data)
+
     def press_codes(codes):
         log("(not Windows) keys", codes)
 
@@ -580,6 +595,8 @@ def run_action(a, app):
         app.obs.press(target, a.get("arg"))
     elif t == "voice":
         raise ValueError("Voice typing starts from the phone: tap the button there.")
+    elif t == "browser":
+        raise ValueError("The browser remote opens on the phone: tap the button there.")
     else:
         raise ValueError("Unknown button type: " + t)
 
@@ -1294,6 +1311,231 @@ class Voice:
         return {"message": msg}
 
 
+# ---------------------------------------------- browser remote (tabs, mouse)
+
+BROWSERS = {"chrome": ("chrome.exe", "Chrome"), "msedge": ("msedge.exe", "Edge"),
+            "brave": ("brave.exe", "Brave")}
+# Only these keys can be sent from the remote, and only to the browser.
+REMOTE_KEYS = {"back": "Alt+Left", "forward": "Alt+Right", "reload": "F5", "newtab": "Ctrl+T",
+               "closetab": "Ctrl+W", "reopen": "Ctrl+Shift+T", "up": "Up", "down": "Down",
+               "left": "Left", "right": "Right", "pgup": "PageUp", "pgdn": "PageDown",
+               "enter": "Enter", "esc": "Esc", "space": "Space", "home": "Home", "end": "End"}
+
+# Chrome's tab strip can be read through Windows' accessibility interface (UI Automation).
+# PowerShell takes a second to start, so one hidden copy stays open and answers one line at a time.
+TABS_PS = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8
+$AE = [System.Windows.Automation.AutomationElement]
+$CTP = $AE::ControlTypeProperty
+$isStrip = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Tab)
+$isTab = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::TabItem)
+$SIP = [System.Windows.Automation.SelectionItemPattern]::Pattern
+$Desc = [System.Windows.Automation.TreeScope]::Descendants
+$strips = @{}
+function Get-Tabs($h) {
+  $s = $strips["$h"]
+  if ($s) { try { $null = $s.Current.ControlType } catch { $s = $null } }
+  if (-not $s) { $s = $AE::FromHandle([IntPtr][long]$h).FindFirst($Desc, $isStrip); $strips["$h"] = $s }
+  if (-not $s) { return @() }
+  return @($s.FindAll($Desc, $isTab))
+}
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  try {
+    $q = ConvertFrom-Json $line
+    if ($q.op -eq 'tabs') {
+      $wins = @(foreach ($h in $q.hwnds) {
+        $tabs = @(foreach ($t in (Get-Tabs $h)) {
+          $o = $null; $on = $false
+          if ($t.TryGetCurrentPattern($SIP, [ref]$o)) { $on = $o.Current.IsSelected }
+          @{ t = $t.Current.Name; on = $on }
+        })
+        @{ id = $h; tabs = $tabs }
+      })
+      $r = @{ wins = $wins }
+    } elseif ($q.op -eq 'select') {
+      $tabs = Get-Tabs $q.hwnd
+      if ($q.i -ge $tabs.Count) { throw 'That tab was closed.' }
+      $tabs[$q.i].GetCurrentPattern($SIP).Select()
+      $r = @{ ok = $true }
+    } else { throw 'Unknown request' }
+  } catch { $strips = @{}; $r = @{ error = "$($_.Exception.Message)" } }
+  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress -Depth 6))
+  [Console]::Out.Flush()
+}
+"""
+
+if WIN:
+    _Iconic = _fn(user32.IsIconic, W.BOOL, W.HWND)
+    _Show = _fn(user32.ShowWindow, W.BOOL, W.HWND, ctypes.c_int)
+    _ToTop = _fn(user32.BringWindowToTop, W.BOOL, W.HWND)
+    _Attach = _fn(user32.AttachThreadInput, W.BOOL, W.DWORD, W.DWORD, W.BOOL)
+    _ThisThread = _fn(ctypes.windll.kernel32.GetCurrentThreadId, W.DWORD)
+
+    def bring_front(h):
+        """Windows only lets the program in front pass the focus on, so borrow its input queue."""
+        if _Iconic(h):
+            _Show(h, 9)  # SW_RESTORE
+        if foreground() == h:
+            return
+        fg = _Foreground()
+        other = _WindowPid(fg, None) if fg else 0  # returns the window's thread id
+        me = _ThisThread()
+        joined = bool(other and other != me and _Attach(me, other, True))
+        try:
+            _SetForeground(h)
+            _ToTop(h)
+        finally:
+            if joined:
+                _Attach(me, other, False)
+else:
+    def bring_front(h):
+        pass
+
+
+class Remote:
+    """Lists and switches the browser's tabs, and works the mouse, for the phone's remote screen."""
+    IDLE = 300  # the hidden helper quits after five quiet minutes
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = self.lines = None
+        self.used = 0
+        self.last = {}  # browser -> the window the remote last worked with
+        threading.Thread(target=self._reaper, daemon=True).start()
+
+    # -- the hidden PowerShell helper
+    def _start(self):
+        if self.proc and self.proc.poll() is None:
+            return
+        code = base64.b64encode(TABS_PS.encode("utf-16-le")).decode()
+        self.proc = subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+             "-EncodedCommand", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, encoding="utf-8", bufsize=1)
+        q, p = __import__("queue").Queue(), self.proc
+
+        def read():
+            for line in p.stdout:
+                q.put(line)
+            q.put(None)
+        threading.Thread(target=read, daemon=True).start()
+        self.lines = q
+
+    def _stop(self):
+        if self.proc:
+            try:
+                self.proc.kill()
+            except OSError:
+                pass
+        self.proc = None
+
+    def _reaper(self):
+        while True:
+            time.sleep(60)
+            with self.lock:
+                if self.proc and time.time() - self.used > self.IDLE:
+                    self._stop()
+
+    def _ask(self, req):
+        if not WIN:
+            raise ValueError("The browser remote works on Windows only.")
+        with self.lock:
+            self.used = time.time()
+            self._start()
+            line, end = "", time.time() + 10  # the first question also waits for PowerShell to start
+            try:
+                self.proc.stdin.write(json.dumps(req) + "\n")
+                self.proc.stdin.flush()
+                while not line.startswith("{"):
+                    line = self.lines.get(timeout=max(0.1, end - time.time()))
+                    if line is None:
+                        break
+                    line = line.strip()
+            except Exception:
+                line = None
+            if not line:
+                self._stop()
+                raise OSError("Could not read the browser's tabs. Try again.")
+        r = json.loads(line)
+        if "error" in r:
+            raise ValueError(r["error"])
+        return r
+
+    # -- tabs
+    def windows(self, browser):
+        exe = "\\" + BROWSERS.get(browser, BROWSERS["chrome"])[0]
+        return [h for h, pids, _ in app_windows()
+                if any((process_path(p) or "").lower().endswith(exe) for p in pids)]
+
+    def tabs(self, browser):
+        wins = self.windows(browser)
+        if not wins:
+            return {"wins": []}
+        fg = foreground()
+        r = self._ask({"op": "tabs", "hwnds": wins})
+        out = [{"id": w["id"], "front": w["id"] == fg,
+                "tabs": [{"t": t.get("t") or "", "on": bool(t.get("on"))} for t in w["tabs"] or []]}
+               for w in r["wins"]]
+        return {"wins": [w for w in out if w["tabs"]]}
+
+    def select(self, browser, hwnd, i):
+        if hwnd not in self.windows(browser):
+            raise ValueError("That window was closed.")
+        self._ask({"op": "select", "hwnd": hwnd, "i": int(i)})
+        bring_front(hwnd)
+        self.last[browser] = hwnd
+
+    def open(self, browser):
+        exe, name = BROWSERS.get(browser, BROWSERS["chrome"])
+        try:
+            os.startfile(exe)  # Windows finds the browser through its App Paths entry
+        except OSError:
+            raise ValueError("Could not find %s on this PC." % name)
+
+    def key(self, browser, name, hwnd=None):
+        combo = REMOTE_KEYS.get(name)
+        if not combo:
+            raise ValueError("Unknown key")
+        wins = self.windows(browser)
+        if not wins:
+            raise ValueError("%s is not open." % BROWSERS.get(browser, BROWSERS["chrome"])[1])
+        if foreground() not in wins:  # the keys only ever go to the browser
+            h = next((w for w in (hwnd, self.last.get(browser)) if w in wins), wins[0])
+            bring_front(h)
+            time.sleep(0.15)
+            if foreground() not in wins:
+                raise ValueError("Could not bring the browser to the front. Tap a tab first.")
+        press_codes(parse_combo(combo))
+
+    # -- mouse
+    @staticmethod
+    def mouse(op, dx=0, dy=0):
+        dx, dy = max(-3000, min(3000, int(dx))), max(-3000, min(3000, int(dy)))
+        if op == "move":
+            send_mouse(1, dx, dy)
+        elif op in ("click", "double"):
+            for _ in range(2 if op == "double" else 1):
+                send_mouse(2)
+                send_mouse(4)
+        elif op == "right":
+            send_mouse(8)
+            send_mouse(16)
+        elif op == "down":
+            send_mouse(2)
+        elif op == "up":
+            send_mouse(4)
+        elif op == "wheel":  # dy > 0 scrolls up, like the wheel turning away from you
+            if dy:
+                send_mouse(0x800, data=dy)
+            if dx:
+                send_mouse(0x1000, data=dx)
+        else:
+            raise ValueError("Unknown mouse action")
+
+
 # --------------------------------------------------------------- USB (adb)
 
 class Usb:
@@ -1413,6 +1655,7 @@ class App:
         self.usb = Usb()
         self.programs = Programs(self.store)
         self.voice = Voice(self.programs)
+        self.remote = Remote()
         self.phone_seen = 0
 
 
@@ -1513,6 +1756,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if path == "/api/voice/finish":
                 return self.reply(200, app.voice.finish(req["id"], bool(req.get("cancel"))))
+            if path == "/api/remote":  # only works while a browser remote button exists
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] != "browser":
+                    raise ValueError("That button is no longer a browser remote")
+                b, op, rm = k["action"].get("target") or "chrome", req.get("op"), app.remote
+                if op == "tabs":
+                    return self.reply(200, rm.tabs(b))
+                if op == "select":
+                    rm.select(b, int(req["win"]), int(req["tab"]))
+                elif op == "key":
+                    rm.key(b, str(req.get("key")), req.get("win"))
+                elif op == "open":
+                    rm.open(b)
+                else:
+                    rm.mouse(op, req.get("dx") or 0, req.get("dy") or 0)
+                return self.reply(200, {"ok": True})
             if not self.is_editor():
                 return self.reply(401, {"error": "Open the editor from the PhoneDeck window"})
             if path == "/api/save":
