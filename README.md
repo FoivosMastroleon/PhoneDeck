@@ -47,6 +47,11 @@ Say **"stop typing"** (you can change the words, and give several separated by c
 "full stop", "comma" or "question mark" for those. The first time, Chrome asks to use the
 microphone: tap Allow.
 
+**Two languages (e.g. English and Greek):** the phone listens in one language at a time, so put
+both in the button's **Language you speak**, separated by a comma: `en-US, el-GR`. The voice
+screen then shows the language at the top: tap it to switch, or just say "Greek" / "Ελληνικά" or
+"English" / "Αγγλικά" (that word isn't typed). The phone remembers the last one you used.
+
 Good to know: Chrome sends the sound to Google to turn it into text, so the phone needs Wi-Fi or
 mobile data. If the phone is offline, the button tells you so. The PC only types into the window the dictation started in, and pauses if you click
 somewhere else.
@@ -85,6 +90,10 @@ video playing on the PC, and the graphics card temperature with how busy the CPU
 Touch it to get your buttons back (that touch doesn't press anything). In the editor, press
 **Idle screen** at the top to choose after how long it shows (or turn it off), pick a background
 picture (a wide one, the phone is sideways), how dark the picture is made, and what it shows.
+When a **YouTube video** plays on the PC, the video itself plays big on the idle screen, silent
+(the sound stays on the PC's speakers) and in step with the PC: pause it there and it pauses
+here. It uses the phone's internet like watching YouTube would; untick it in the Idle screen
+settings if you don't want that. A few videos aren't allowed outside YouTube: then the picture shows.
 It doesn't come on over the player, the PC status, screen mirroring or other open screens.
 Only the graphics card temperature is shown: Windows doesn't give the CPU temperature without
 installing a driver.
@@ -118,7 +127,12 @@ Add a button with **Now playing**. On the phone it shows the picture and title o
 on the PC (Spotify, YouTube in Chrome, and other players that show in Windows' media box), with a
 small play or pause sign. Tap it for a full-screen player: play/pause, previous, next, a position
 bar you can drag, and the volume. If Windows does not share the exact volume, the slider turns
-into volume - and + buttons.
+into volume - and + buttons. When it is a YouTube video, the player shows the video itself,
+silent and in step with the PC, in place of the picture.
+
+How PhoneDeck knows which video: it finds the YouTube tab with that title and reads its address.
+If that tab is behind another tab, it asks YouTube's search for the title and channel and only
+uses a result with the same title, or the same channel and length.
 
 A **Spotify** button works the same way but follows only Spotify, and opens Spotify on the PC
 when tapped. Any Now playing button can do this: in the editor, set the player it follows and

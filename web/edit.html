@@ -283,7 +283,8 @@ function inspect() {
       w === 'search' ? '<p>When you finish, the results page for what you said opens on the PC. Nothing is typed, so it does not matter which window is in front.</p>' :
         '<label><span>When you finish</span><select id="vend">' + ends.map(e => '<option value="' + e[0] + '"' + (e[0] === a.finish ? ' selected' : '') + '>' + e[1] + '</option>').join('') + '</select></label>') +
       '<label><span>Words that finish (separate several with commas)</span><input id="vphrase" value="' + esc(a.phrase || '') + '" placeholder="stop typing"></label>' +
-      '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language (or e.g. en-US, el-GR)" spellcheck="false"></label>' +
+      '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language, or e.g. en-US, el-GR" spellcheck="false"></label>' +
+      '<p>Give two or more, separated by commas (en-US, el-GR), to switch while you speak: tap the language at the top of the phone\'s voice screen, or say "Greek" / "English".</p>' +
       (w === 'say' ? '<p>The phone turns speech into text (Chrome sends the sound to Google to do this) and nothing reaches the PC until you pick a place. Replies to messages work the same way: tap Reply on a message bubble.</p>' :
       '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>');
   }
@@ -395,7 +396,7 @@ async function bigPicture(f) {
   return (await api('/api/upload', { data: c.toDataURL('image/jpeg', .88).split(',')[1] })).icon;
 }
 function idleSettings() {
-  const z = cfg.settings.idle = Object.assign({ after: 0, image: '', dim: 35, song: true, temp: true }, cfg.settings.idle);
+  const z = cfg.settings.idle = Object.assign({ after: 0, image: '', dim: 35, song: true, video: true, temp: true }, cfg.settings.idle);
   slot = null; draw();
   const opt = (list, v) => list.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('');
   side('<h2>Idle screen</h2><p>When the phone has not been touched for a while, it shows a big clock, the song playing and how warm the PC is, like a desk display. Touch it to get your buttons back.</p>' +
@@ -404,13 +405,15 @@ function idleSettings() {
     '<div class="row"><label class="btn" style="margin:0">Choose picture<input type="file" id="zpic" accept="image/*" hidden></label>' + (z.image ? '<button class="btn" id="znopic">Remove picture</button>' : '') + '</div>' +
     (z.image ? '<label><span>Darken the picture (so the clock stays easy to read)</span><select id="zdim">' + opt([[0, 'Not at all'], [20, 'A little'], [35, 'Medium'], [55, 'A lot']], z.dim) + '</select></label>' : '') +
     '<label class="check"><input type="checkbox" id="zsong"' + (z.song ? ' checked' : '') + '> Show the song playing on the PC</label>' +
+    '<label class="check"><input type="checkbox" id="zvideo"' + (z.video ? ' checked' : '') + '> When it is a YouTube video, play the video here too (silent; uses the phone\'s internet)</label>' +
     '<label class="check"><input type="checkbox" id="ztemp"' + (z.temp ? ' checked' : '') + '> Show the graphics card temperature and how busy the PC is</label>' +
     '<p>Pick a wide picture: the phone is held sideways. To see it quickly, choose 1 minute and leave the phone alone.</p>');
   const look = () => { const p = $('zprev'); p.style.backgroundImage = z.image ? 'url("/icons/' + z.image + '")' : ''; p.style.setProperty('--dim', z.dim / 100); };
   look();
   $('zafter').onchange = e => { z.after = +e.target.value; save(); };
   if ($('zdim')) $('zdim').onchange = e => { z.dim = +e.target.value; look(); save(); };
-  $('zsong').onchange = e => { z.song = e.target.checked; save(); };
+  $('zsong').onchange = e => { z.song = e.target.checked; $('zvideo').disabled = !z.song; save(); };
+  $('zvideo').disabled = !z.song; $('zvideo').onchange = e => { z.video = e.target.checked; save(); };
   $('ztemp').onchange = e => { z.temp = e.target.checked; save(); };
   $('zpic').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;

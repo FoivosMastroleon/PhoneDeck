@@ -83,6 +83,8 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 @keyframes panelin { from { opacity: 0; transform: translateY(26px) scale(.97); } }
 .voice { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); }
 .vhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); }
+.vlang { flex: none; min-height: 42px; padding: 0 14px 0 12px; border: 0; border-radius: 14px; background: var(--bg); box-shadow: var(--raise-sm); color: var(--accent); font: 700 16px var(--cond); display: flex; align-items: center; gap: 6px; }
+.vlang:active { box-shadow: var(--press, inset 0 2px 6px rgba(0,0,0,.15)); } .vlang i { font-style: normal; color: var(--quiet); font-weight: 500; }
 .vhead small { flex: 1; min-width: 0; color: var(--quiet); font: 500 16px var(--cond); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; }
 .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--track); box-shadow: var(--sink-sm); }
 .dot.on { background: var(--hot); box-shadow: 0 0 0 5px color-mix(in srgb, var(--hot) 25%, transparent); animation: pulse 1.2s infinite; }
@@ -121,7 +123,14 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 .player::before { content: ""; position: absolute; inset: -60px; z-index: -1; background: var(--art, none) center / cover; filter: blur(60px) saturate(1.4); opacity: 0; transition: opacity .6s; }
 .player.art::before { opacity: .35; } [data-theme=dark] .player.art::before { opacity: .3; filter: blur(60px) saturate(1.3) brightness(.7); }
 .part { flex: none; height: 100%; aspect-ratio: 1; max-width: 46%; border-radius: 28px; background: var(--bg); box-shadow: var(--raise); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--quiet); }
+.part { position: relative; } .partimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .part img { width: 100%; height: 100%; object-fit: cover; } .part svg { width: 40%; height: 40%; }
+/* a YouTube video playing on the PC plays here too, silent (the sound stays on the PC) */
+.ytv { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; background: #000; pointer-events: none; }
+.ytv iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.player.vid .ytv, .idle.vid .ytv { opacity: 1; }
+.player.vid .part { height: auto; aspect-ratio: 16 / 9; width: min(56%, calc((100vh - 32px) * 16 / 9)); max-width: none; align-self: center; background: #000; }
+.player.vid .partimg { visibility: hidden; }
 .pmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .phead { display: flex; align-items: center; gap: 8px; color: var(--quiet); font: 700 17px var(--cond); } .phead span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .player button { font: 700 16px var(--cond); display: flex; align-items: center; justify-content: center; }
@@ -137,7 +146,8 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 .pvol button { min-width: 54px; height: 46px; } .pvol svg { width: 26px; height: 26px; }
 .pvol .pvn { min-width: 3.8em; color: var(--quiet); font: 600 15px var(--cond); text-align: right; }
 .pkeys { flex: 1; display: flex; gap: 10px; } .pkeys button { flex: 1; font-size: 22px; }
-@media (orientation: portrait) { .player { flex-direction: column; } .part { height: 40vh; max-width: none; align-self: center; } }
+@media (orientation: portrait) { .player { flex-direction: column; } .part { height: 40vh; max-width: none; align-self: center; }
+  .player.vid .part { width: 100%; height: auto; } }
 
 /* Phone mic: a small bar on top of everything while the phone is the PC's microphone */
 .micbar { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
@@ -183,6 +193,20 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 .zpc span { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 14px; white-space: nowrap; border-radius: 16px; font: 700 16px var(--cond); font-variant-numeric: tabular-nums; }
 .zpc span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--accent)) 25%, transparent); }
 .zpc em { font-style: normal; font-weight: 500; opacity: .72; }
+.zvid { display: none; position: relative; inset: auto; }
+.idle.vid .zin { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px 22px; align-items: start;
+  padding: 20px calc(24px + env(safe-area-inset-right)) 20px calc(24px + env(safe-area-inset-left)); }
+.idle.vid .zvid { display: block; grid-row: 1 / 3; align-self: center; width: min(64vw, calc((100vh - 40px) * 16 / 9)); aspect-ratio: 16 / 9;
+  border-radius: 22px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.35); animation: sayin .6s var(--spring); }
+.idle.vid .zclock b { font-size: min(21vh, 11vw); }
+.idle.vid .zclock span { margin: 6px 0 0 3px; font-size: 15px; }
+.idle.vid .zside { align-self: end; align-items: stretch; max-width: none; gap: 10px; }
+.idle.vid .zart { display: none; }
+.idle.vid .zsong { padding: 10px 14px; border-radius: 18px; }
+.idle.vid .zwords b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-size: 15px; }
+.idle.vid .zpc { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.idle.vid .zpc span { padding: 7px 11px; font-size: 14px; }
+@media (orientation: portrait) { .idle.vid .zin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; } .idle.vid .zvid { grid-row: auto; width: 100%; } }
 .zhint { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font: 500 13px var(--sans); opacity: 0; animation: zhint 6s ease 1s; }
 @keyframes zhint { 0%, 100% { opacity: 0; } 15%, 70% { opacity: .65; } }
 /* The touchpad for what a button opened: the remote screen, with typing and keys instead of tabs */
@@ -362,7 +386,7 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 </nav>
 <main class="grid" id="grid"></main>
 <div class="voice" id="voice" hidden>
-  <div class="vhead"><span class="dot" id="vdot"></span><span id="vstate">Starting</span><small id="vwin"></small></div>
+  <div class="vhead"><span class="dot" id="vdot"></span><span id="vstate">Starting</span><small id="vwin"></small><button class="vlang" id="vlang" hidden aria-label="Switch the language you speak"></button></div>
   <div class="vtext" id="vtext"><span id="vsaid"></span><span class="int" id="vint"></span></div>
   <div class="vhint" id="vhint" role="status"></div>
   <div class="vbtns"><button id="vcancel">Cancel</button><button class="go" id="vok">Done</button></div>
@@ -385,7 +409,7 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
   </section>
 </div>
 <div class="player" id="player" hidden>
-  <div class="part" id="part"></div>
+  <div class="part" id="part"><div class="partimg" id="partimg"></div><div class="ytv" id="pvid"></div></div>
   <div class="pmain">
     <div class="phead"><span id="papp"></span><button id="pdone">Close</button></div>
     <div class="ptitle" id="ptitle"></div>
@@ -437,6 +461,7 @@ body.micon .grid { padding-top: calc(66px + env(safe-area-inset-top)); }  /* roo
 <div class="idle" id="idle" hidden>
   <div class="zbg" id="zbg"></div>
   <div class="zin" id="zin">
+    <div class="ytv zvid" id="zvid"></div>
     <div class="zclock"><b id="ztime"></b><span id="zdate"></span></div>
     <div class="zside">
       <div class="zsong" id="zsong" hidden><div class="zart" id="zart"></div><div class="zwords"><b id="ztitle"></b><span id="zartist"></span></div><i class="zbars" id="zbars"><s></s><s></s><s></s></i></div>
@@ -931,7 +956,7 @@ function startLocal(a, reply, where, slot) {
   if (V) return;
   if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
   if (!navigator.onLine) return say('The phone is offline. Speech-to-text needs internet on the phone: turn on Wi-Fi or mobile data, then try again.');
-  V = { a, id: 'local', local: true, reply, slot, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
+  V = { a, id: 'local', local: true, reply, slot, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false }; vlangs();
   $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = where;
   $('voice').classList.remove('picking'); $('vpick').hidden = true;
   $('voice').hidden = false; vstate('Starting'); idleHint(); listen();
@@ -941,7 +966,7 @@ async function startVoice(el) {
   if (el._k.action.where === 'say') return startLocal(el._k.action, null, 'Say it', el.dataset.slot);
   if (!Rec) return say('This browser cannot turn speech into text. Open the deck in Chrome.');
   if (!navigator.onLine) return say('The phone is offline. Voice typing needs internet on the phone: turn on Wi-Fi or mobile data, then try again.');
-  V = { a: el._k.action, id: null, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false };
+  V = { a: el._k.action, id: null, rec: null, on: true, queue: [], sending: false, tail: '', fails: 0, ending: false }; vlangs();
   $('vsaid').textContent = ''; $('vint').textContent = ''; $('vwin').textContent = '';
   $('voice').classList.remove('picking'); $('vpick').hidden = true;
   $('voice').hidden = false; vstate(V.a.where === 'note' ? 'Opening Notepad' : V.a.where === 'app' ? 'Opening the program' : 'Starting'); vhint('');
@@ -953,10 +978,47 @@ async function startVoice(el) {
   } catch (e) { closeVoice(); oops(el, e); }
 }
 
+// The phone listens in one language at a time. A button can have several (e.g. "en-US, el-GR"):
+// tap the language at the top, or say "Greek" / "English", to switch. The last one used is kept.
+const LANG_WORDS = { gr: 'el-GR', el: 'el-GR', greek: 'el-GR', 'ελληνικά': 'el-GR', en: 'en-US', us: 'en-US', english: 'en-US', uk: 'en-GB', gb: 'en-GB' };
+function langList(v) {
+  const out = [];
+  for (let x of String(v || '').split(/[,;/\s]+/)) {
+    x = LANG_WORDS[x.toLowerCase()] || (/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/i.test(x) ? x : '');
+    if (x && !out.some(o => o.toLowerCase() === x.toLowerCase())) out.push(x);
+  }
+  return out.length ? out : [navigator.language || 'en-US'];
+}
+const langName = l => { try { const n = new Intl.DisplayNames([l], { type: 'language' }).of(l.split('-')[0]); return n[0].toUpperCase() + n.slice(1); } catch (e) { return l; } };
+const SAY_LANG = { english: 'en', 'in english': 'en', αγγλικα: 'en', 'στα αγγλικα': 'en', ινγκλις: 'en', inglis: 'en',
+  greek: 'el', 'in greek': 'el', ελληνικα: 'el', 'στα ελληνικα': 'el', ellinika: 'el', elinika: 'el', γκρικ: 'el' };
+function vlangs() {
+  V.langs = langList(V.a.lang);
+  let last = ''; try { last = localStorage.getItem('vlang') || ''; } catch (e) {}
+  V.lang = V.langs.find(l => l === last) || V.langs[0];
+  vlangFace();
+}
+function vlangFace() {
+  const b = $('vlang'); b.hidden = !V || V.langs.length < 2; if (b.hidden) return;
+  const next = V.langs[(V.langs.indexOf(V.lang) + 1) % V.langs.length];
+  b.innerHTML = esc(langName(V.lang)) + ' <i>⇄ ' + esc(next.split('-')[0].toUpperCase()) + '</i>';
+}
+function vsetLang(l) {
+  if (!V || V.lang === l) return;
+  V.lang = l; try { localStorage.setItem('vlang', l); } catch (e) {}
+  vlangFace(); if (navigator.vibrate) navigator.vibrate(12);
+  say('Listening in ' + langName(l), true);
+  if (V.stopping || V.ending) return;
+  if (V.on && V.rec) { try { V.rec.abort(); } catch (e) {} }  // it starts again by itself, in the new language
+  else if (!V.on) { V.on = true; V.fails = 0; listen(); }
+}
+$('vlang').onclick = () => { if (V && V.langs) vsetLang(V.langs[(V.langs.indexOf(V.lang) + 1) % V.langs.length]); };
+
 function listen() {
   if (!V || !V.on) return;
   const r = new Rec(); V.rec = r;
-  r.lang = V.a.lang || navigator.language || 'en-US';
+  if (!V.langs) vlangs();
+  r.lang = V.lang;
   r.continuous = false; r.interimResults = true; r.maxAlternatives = 1;  // one phrase at a time: steadier on Android
   r.onstart = () => { if (V && V.rec === r) vstate('Listening', true); };
   r.onresult = e => {
@@ -986,6 +1048,8 @@ function listen() {
 }
 
 function heard(raw) {
+  const to = SAY_LANG[plain(raw)], hit = to && V.langs && V.langs.find(l => l.toLowerCase().startsWith(to));
+  if (hit) { if (hit !== V.lang) vsetLang(hit); return; }  // "Greek" / "English" on its own switches, and is not typed
   const words = plain(raw), phrase = finishWords().map(plain).find(p => p && (words === p || words.endsWith(' ' + p)));
   let text = raw.trim(), done = false;
   if (phrase) {
@@ -1236,8 +1300,58 @@ left.addEventListener('pointerdown', e => { if (!R) return; e.preventDefault(); 
 $('rright').onclick = () => { if (navigator.vibrate) navigator.vibrate(8); send({ op: 'right' }); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && R) loadTabs(); });
 
+/* ---------- YouTube: the video playing on the PC plays on the phone too, silent and in step ---------- */
+let ytLoad = null;
+function ytApi() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  if (!ytLoad) ytLoad = new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = ok;
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+    sc.onerror = () => no(new Error('YouTube did not load')); document.head.appendChild(sc);
+    setTimeout(() => no(new Error('YouTube took too long')), 20000);
+  }).catch(e => { setTimeout(() => { ytLoad = null; }, 30000); throw e; });  // offline: try again later
+  return ytLoad;
+}
+class Vid {
+  constructor(box, onShow) { this.box = box; this.onShow = onShow; this.id = null; this.p = null; this.ready = false; this.shown = false; this.s = null; this.at = 0; this.seekAt = 0; }
+  // s: what the PC plays (yt = the video's id, pos, playing); at: when it was read (performance.now())
+  set(s, at) {
+    const id = s && !s.none && !s.error && s.yt && !Vid.bad.has(s.yt) ? s.yt : null;
+    this.s = s; this.at = at || performance.now();
+    if (id !== this.id) { this.stop(); this.id = id; if (id) this.start(id); } else this.sync();
+  }
+  when() { const s = this.s; return Math.max(0, Math.min(s.dur || 1e9, (s.pos || 0) + (s.playing ? (performance.now() - this.at) / 1000 : 0))); }
+  async start(id) {
+    try { await ytApi(); } catch (e) { return; }  // no internet on the phone: the picture stays
+    if (this.id !== id || this.p) return;
+    const el = document.createElement('div'); this.box.textContent = ''; this.box.appendChild(el);
+    this.p = new YT.Player(el, { videoId: id, width: '100%', height: '100%',
+      playerVars: { autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, iv_load_policy: 3, start: Math.floor(this.when()), origin: location.origin },
+      events: {
+        onReady: () => { if (this.id !== id) return; this.ready = true; this.p.mute(); this.sync(true); },
+        onStateChange: e => { if (this.id === id && (e.data === 1 || e.data === 2)) this.show(true); },
+        onError: () => { Vid.bad.add(id); if (this.id === id) { this.stop(); } }  // e.g. its owner does not allow it outside YouTube
+      } });
+  }
+  sync(now) {
+    if (!this.p || !this.ready || !this.s) return;
+    try {
+      const st = this.p.getPlayerState(), want = this.when(), at = this.p.getCurrentTime() || 0;
+      if (!this.p.isMuted()) this.p.mute();
+      if (this.s.playing) { if (st !== 1 && st !== 3) this.p.playVideo(); }
+      else if (st === 1 || st === 3) this.p.pauseVideo();
+      if ((now || performance.now() - this.seekAt > 4000) && Math.abs(at - want) > (this.s.playing ? 2 : .7)) { this.p.seekTo(want, true); this.seekAt = performance.now(); }
+      if (!this.s.playing && st !== 1 && st !== 3 && st !== -1) this.show(true);  // paused on the PC: the paused picture
+    } catch (e) {}
+  }
+  show(on) { if (this.shown !== on) { this.shown = on; this.onShow(on); } }
+  stop() { if (this.p) try { this.p.destroy(); } catch (e) {} this.p = null; this.ready = false; this.id = null; this.box.textContent = ''; this.show(false); }
+}
+Vid.bad = new Set();
+
 /* ---------- now playing: what plays on the PC, on the button and in a full-screen player ---------- */
 const M = { open: false, slot: null, busy: false, timer: null, clock: null, seeking: false, vdrag: false, vwant: null, vbusy: false };
+M.vid = new Vid($('pvid'), on => $('player').classList.toggle('vid', on));
 const CARDS = {};  // each now playing button keeps its own song: one may follow only Spotify, another whatever plays
 const card = slot => CARDS[page + ':' + slot] || (CARDS[page + ':' + slot] = { last: null, have: '', art: null, at: 0 });
 const C = () => card(M.slot);
@@ -1255,7 +1369,7 @@ async function mediaTick() {
         c.have = r.none ? '' : r.key; c.last = r; c.at = performance.now();
       } catch (e) { c.last = { error: e.told ? e.message : 'The PC did not answer. Check the cable.' }; c.have = ''; }
     }
-    M.busy = false; mediaFaces(); if (M.open) showPlayer();
+    M.busy = false; mediaFaces(); if (M.open) { showPlayer(); M.vid.set(C().last, C().at); }
   }
   M.timer = setTimeout(mediaTick, M.open ? 1000 : 2500);
 }
@@ -1274,14 +1388,14 @@ function openPlayer(el) {
   M.open = true; M.slot = el.dataset.slot; M.label = el._k.label; M.only = el._k.action.player || ''; $('player').hidden = false; $('part').dataset.sig = '';
   showPlayer(); api('/api/media', { page, slot: M.slot, op: 'open' }).catch(e => oops(null, e)).then(() => mediaTick()); mediaTick(); clearInterval(M.clock); M.clock = setInterval(times, 500);
 }
-function closePlayer() { M.open = false; $('player').hidden = true; clearInterval(M.clock); }
+function closePlayer() { M.open = false; $('player').hidden = true; clearInterval(M.clock); M.vid.stop(); }
 function showPlayer() {
   const c = C(), r = c.last, ok = r && !r.none && !r.error;
   $('papp').textContent = ok ? r.player + (r.playing ? ' · playing' : ' · paused') : '';
   $('ptitle').textContent = !r ? 'Looking...' : r.error ? r.error : r.none ? (M.only ? 'Nothing loaded in ' + M.label + ' yet' : 'Nothing is playing on the PC') : (r.title || 'Untitled');
   $('partist').textContent = ok ? [r.artist, r.album].filter(Boolean).join(' · ') : r && r.none ? (M.only ? 'Pick something in ' + M.label + ' on the PC, or tap play.' : 'Start a song or a video, or tap play to resume the last one.') : '';
   const art = ok && c.art ? '<img src="' + c.art + '" alt="">' : glyph('music');
-  if ($('part').dataset.sig !== c.have + !!c.art) { $('part').innerHTML = art; $('part').dataset.sig = c.have + !!c.art;
+  if ($('part').dataset.sig !== c.have + !!c.art) { $('partimg').innerHTML = art; $('part').dataset.sig = c.have + !!c.art;
     $('player').classList.toggle('art', !!(ok && c.art)); if (ok && c.art) $('player').style.setProperty('--art', 'url("' + c.art + '")'); }
   $('pplay').innerHTML = glyph(ok && r.playing ? 'pause' : 'play');
   $('pprev').disabled = ok && !r.prev; $('pnext').disabled = ok && !r.next;
@@ -1554,6 +1668,7 @@ $('micstop').onclick = micStop;
 
 /* ---------- idle screen: after a while untouched, a big clock, the song and the PC's temperature ---------- */
 const Z = { on: false, last: Date.now(), clock: null, timer: null, drift: null, have: '', art: null };
+Z.vid = new Vid($('zvid'), on => $('idle').classList.toggle('vid', on));
 const zcfg = () => (deck && deck.idle) || { after: 0 };
 const zbusy = () => ['voice', 'remote', 'player', 'mixer', 'mlist', 'ask', 'stat', 'speed', 'scr', 'lost'].some(id => !$(id).hidden);
 document.addEventListener('pointerdown', e => { Z.last = Date.now(); if (Z.on && !e.target.closest('#idle')) zoff(); }, true);
@@ -1576,7 +1691,7 @@ function zon() {
 function zoff() {
   if (!Z.on) return;
   Z.on = false; Z.last = Date.now(); $('idle').hidden = true;
-  clearInterval(Z.clock); clearInterval(Z.drift); clearTimeout(Z.timer);
+  clearInterval(Z.clock); clearInterval(Z.drift); clearTimeout(Z.timer); Z.vid.stop();
 }
 $('idle').addEventListener('pointerdown', e => e.preventDefault());
 $('idle').addEventListener('click', zoff);  // the touch that wakes it is not passed to the buttons underneath
@@ -1601,14 +1716,15 @@ async function zpoll() {
       if ($('zart').dataset.sig !== sig) { $('zart').dataset.sig = sig; $('zart').innerHTML = Z.art ? '<img src="' + Z.art + '" alt="">' : glyph('music'); }
       $('zbars').classList.toggle('on', !!s.playing);
     }
+    Z.vid.set(song ? s : null, performance.now());
     const pc = r.pc, chip = (c, v, t) => '<span style="--c:' + c + '">' + v + ' <em>' + t + '</em></span>';
     $('zpc').hidden = !pc;
     if (pc) {
       const t = pc.temp, tc = t == null ? '' : t < 65 ? LV.ok : t < 80 ? LV.warn : LV.hot;
       $('zpc').innerHTML = (t != null ? chip(tc, Math.round(t) + '°', 'Graphics card') : '') + chip(SPC.cpu, Math.round(pc.cpu) + '%', 'CPU') + (pc.gpu != null ? chip(SPC.down, Math.round(pc.gpu) + '%', 'GPU') : '');
     }
-  } catch (e) { $('zsong').hidden = true; $('zpc').hidden = true; }
-  if (Z.on) Z.timer = setTimeout(zpoll, document.hidden ? 10000 : 3000);
+  } catch (e) { $('zsong').hidden = true; $('zpc').hidden = true; Z.vid.stop(); }
+  if (Z.on) Z.timer = setTimeout(zpoll, document.hidden ? 10000 : Z.vid.id ? 1500 : 3000);
 }
 
 async function tick() {

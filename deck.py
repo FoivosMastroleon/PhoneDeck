@@ -88,7 +88,7 @@ def default_config():
     }
 
 
-IDLE_DEFAULT = {"after": 0, "image": "", "dim": 35, "song": True, "temp": True}
+IDLE_DEFAULT = {"after": 0, "image": "", "dim": 35, "song": True, "video": True, "temp": True}
 
 
 def clean_idle(v):
@@ -105,6 +105,7 @@ def clean_idle(v):
     if re.match(r"^[0-9a-f]{20}\.(png|jpg|gif|webp)$", img) and (ICONS / img).is_file():
         out["image"] = img
     out["song"] = v.get("song") is not False
+    out["video"] = v.get("video") is not False  # a YouTube video playing on the PC plays here too
     out["temp"] = v.get("temp") is not False
     return out
 
@@ -2026,13 +2027,20 @@ $AE = [System.Windows.Automation.AutomationElement]
 $CTP = $AE::ControlTypeProperty
 $isStrip = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::Tab)
 $isTab = New-Object System.Windows.Automation.PropertyCondition($CTP, [System.Windows.Automation.ControlType]::TabItem)
+$isChromeStrip = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, 'TabContainer')
 $SIP = [System.Windows.Automation.SelectionItemPattern]::Pattern
 $Desc = [System.Windows.Automation.TreeScope]::Descendants
 $strips = @{}
 function Get-Tabs($h) {
   $s = $strips["$h"]
   if ($s) { try { $null = $s.Current.ControlType } catch { $s = $null } }
-  if (-not $s) { $s = $AE::FromHandle([IntPtr][long]$h).FindFirst($Desc, $isStrip); $strips["$h"] = $s }
+  if (-not $s) {
+    # Chrome's own tab strip, not a web page's tabs ("For you | Following") that come first sometimes
+    $w = $AE::FromHandle([IntPtr][long]$h)
+    $s = $w.FindFirst($Desc, (New-Object System.Windows.Automation.AndCondition($isStrip, $isChromeStrip)))
+    if (-not $s) { $s = $w.FindFirst($Desc, $isStrip) }
+    $strips["$h"] = $s
+  }
   if (-not $s) { return @() }
   return @($s.FindAll($Desc, $isTab))
 }
@@ -3151,14 +3159,102 @@ class Media:
     KEYS = {"toggle": "playpause", "next": "next", "prev": "prev",
             "volup": "volup", "voldown": "voldown", "volmute": "mute"}
 
-    def __init__(self):
+    def __init__(self, remote=None):
         self.ps = PsHelper(MEDIA_PS, "what is playing")
+        self.remote = remote
+        self.yt = {}  # "title|channel" -> (video id or "", when looked up)
+        self.yt_lock = threading.Lock()
 
     def now(self, have="", prefer=""):
         r = self.ps.ask({"op": "now", "have": str(have or ""), "prefer": prefer}, timeout=15)
         if not r.get("none"):
             r["player"] = player_name(r.get("app"))
+            if r["player"] in ("Chrome", "Edge", "Brave", "Opera"):
+                yt = self.youtube(r.get("title") or "", r.get("artist") or "", r.get("dur") or 0)
+                if yt:
+                    r["yt"] = yt  # the phone plays the same video, silent, in step with the PC
         return r
+
+    # -- YouTube: which video plays, so the phone can show it too
+    YT_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/|/live/|/embed/)([\w-]{11})")
+
+    def youtube(self, title, channel, dur=0):
+        """The video id of a YouTube tab playing this title, or None. Looked up in the background
+        once per video (the browser's tab names, then the address bar), so polling stays quick."""
+        title = title.strip()
+        if not title or not self.remote:
+            return None
+        k = title + "|" + channel
+        with self.yt_lock:
+            hit = self.yt.get(k)
+            if hit and (hit[0] or time.time() - hit[1] < 20):
+                return hit[0] or None
+            self.yt[k] = ("", time.time())  # looking; ask again in a while if nothing is found
+            if len(self.yt) > 200:
+                self.yt.clear()
+        threading.Thread(target=self._find, args=(k, title, channel, dur), daemon=True).start()
+        return None
+
+    def _find(self, k, title, channel, dur):
+        vid = ""
+        try:
+            vid = self._from_tabs(title, channel, dur) or ""
+        except (OSError, ValueError) as e:
+            log("Could not look for the YouTube video:", e)
+        with self.yt_lock:
+            self.yt[k] = (vid, time.time())
+
+    def _from_tabs(self, title, channel, dur):
+        low = title.lower()
+        for b in BROWSERS:
+            wins = self.remote.windows(b)
+            if not wins:
+                continue
+            for w in self.remote._ask({"op": "tabs", "hwnds": wins})["wins"]:
+                for t in w["tabs"] or []:
+                    name = (t.get("t") or "").lower()
+                    if low not in name or "youtube" not in name:
+                        continue
+                    if t.get("on"):  # the tab in front: its address bar has the video's address
+                        m = self.YT_ID.search(self.remote._ask({"op": "url", "hwnd": w["id"]}).get("url") or "")
+                        if m:
+                            return m[1]
+                    return self._search(title, channel, dur)  # a tab behind others: find the video by its name
+        return None  # no YouTube tab plays it (another site, or a music app)
+
+    @staticmethod
+    def _search(title, channel, dur=0):
+        """YouTube's own search, for a video playing in a tab that is not in front. A result
+        wins with exactly this title, or with this channel and this length (YouTube may show
+        a translated title). Nothing is sent but the title and channel."""
+        q = urllib.parse.urlencode({"search_query": (title + " " + channel).strip()})
+        rq = urllib.request.Request("https://www.youtube.com/results?" + q, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                          "Chrome/131.0 Safari/537.36"})
+        try:
+            with urllib.request.urlopen(rq, timeout=8) as f:
+                html = f.read(3_000_000).decode("utf-8", "replace")
+        except OSError as e:
+            log("YouTube search failed:", e)
+            return None
+        same = lambda x, y: re.sub(r"\s+", " ", x).strip().lower() == re.sub(r"\s+", " ", y).strip().lower()
+        text = lambda m: json.loads('"' + m[1] + '"') if m else ""
+        for chunk in html.split('"videoRenderer":{"videoId":"')[1:30]:
+            vid, chunk = chunk[:11], chunk[:6000]
+            if not re.fullmatch(r"[\w-]{11}", vid):
+                continue
+            try:
+                t = text(re.search(r'"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', chunk))
+                by = text(re.search(r'"longBylineText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', chunk))
+                ln = re.search(r'"lengthText":\{.{0,200}?"simpleText":"([\d:]+)"', chunk)
+            except ValueError:
+                continue
+            secs = 0
+            for part in (ln[1].split(":") if ln else []):
+                secs = secs * 60 + int(part)
+            if same(t, title) or (channel and same(by, channel) and dur and ln and abs(secs - dur) <= 3):
+                return vid
+        return None  # better no video than the wrong one
 
     def mixer(self, have=()):
         return self.ps.ask({"op": "mixer", "have": [str(h) for h in have][:100]})
@@ -3694,7 +3790,7 @@ class App:
         self.programs = Programs(self.store)
         self.voice = Voice(self.programs)
         self.remote = Remote()
-        self.media = Media()
+        self.media = Media(self.remote)
         self.winmixer = WinMixer()
         self.status = Status()
         self.mic = PhoneMic()
@@ -3968,6 +4064,8 @@ class Handler(BaseHTTPRequestHandler):
                 if idle["song"]:
                     try:
                         out["song"] = app.media.now(req.get("have"))
+                        if not idle["video"]:
+                            out["song"].pop("yt", None)
                     except (OSError, ValueError):
                         out["song"] = {"none": True}
                 if idle["temp"]:
