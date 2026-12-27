@@ -79,6 +79,46 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
 .rpad.active { box-shadow: inset 0 0 0 2px #7fd67a; }
 .remote .rclick { flex: 2; background: #3d4757; } .remote .held { background: #7fd67a; color: #07260a; }
 @media (orientation: portrait) { .remote { flex-direction: column; } .rside { flex: 0 0 42%; } }
+.player { position: fixed; inset: 0; z-index: 5; display: flex; gap: 18px; padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  background: var(--body); }
+.part { flex: none; height: 100%; aspect-ratio: 1; max-width: 46%; border-radius: 14px; background: var(--well); overflow: hidden; display: flex; align-items: center; justify-content: center; color: #5a6372; }
+.part img { width: 100%; height: 100%; object-fit: cover; } .part svg { width: 40%; height: 40%; }
+.pmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.phead { display: flex; align-items: center; gap: 8px; color: var(--quiet); font: 600 17px var(--cond); } .phead span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player button { border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
+.phead button { min-height: 44px; padding: 0 16px; }
+.ptitle { font: 700 24px/1.2 var(--cond); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.partist { color: var(--quiet); font: 500 17px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pseek { display: flex; align-items: center; gap: 10px; margin-top: auto; color: var(--quiet); font: 500 15px var(--cond); font-variant-numeric: tabular-nums; }
+.pseek input, .pvol input { flex: 1; min-width: 0; height: 36px; accent-color: #7fd67a; }
+.pctl { display: flex; justify-content: center; gap: 14px; }
+.pctl button { width: 74px; height: 56px; } .pctl button svg { width: 30px; height: 30px; }
+.pctl .pplay { width: 100px; background: #7fd67a; border-color: #7fd67a; color: #07260a; }
+.player button:disabled { opacity: .35; }
+.pvol { display: flex; align-items: center; gap: 10px; }
+.pvol button { min-width: 54px; height: 46px; } .pvol svg { width: 26px; height: 26px; }
+.pvol .pvn { min-width: 3.8em; color: var(--quiet); font: 500 15px var(--cond); text-align: right; }
+.pkeys { flex: 1; display: flex; gap: 8px; } .pkeys button { flex: 1; font-size: 22px; }
+.mixer { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--body);
+  padding: 12px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+.mxhead { display: flex; align-items: center; gap: 10px; font: 700 22px/1.2 var(--cond); } .mxhead b { flex: 1; }
+.mixer button { border: 1px solid var(--edge); border-radius: 10px; background: none; color: var(--text); font: 600 16px var(--cond); display: flex; align-items: center; justify-content: center; }
+.mxhead button { min-height: 46px; padding: 0 20px; background: #7fd67a; border-color: #7fd67a; color: #07260a; }
+.mxlist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+.mxrow { flex: none; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 10px; border-radius: 12px; background: var(--well); }
+.mxrow.master { background: #3d4757; }
+.mxicon { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--quiet); }
+.mxicon img { width: 100%; height: 100%; object-fit: contain; } .mxicon svg { width: 80%; height: 80%; }
+.mxname { flex: 0 0 26%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 17px var(--cond); }
+.mxrow input { flex: 1; min-width: 0; height: 40px; accent-color: #7fd67a; touch-action: none; }
+.mxrow.muted input { accent-color: #6b7484; } .mxrow.muted .mxname { color: var(--quiet); }
+.mxv { flex: none; width: 3.4em; text-align: right; color: var(--quiet); font: 500 16px var(--cond); font-variant-numeric: tabular-nums; }
+.mxrow button { flex: none; width: 52px; height: 44px; } .mxrow button svg { width: 24px; height: 24px; }
+.mxrow.muted button { background: #d93a2e; border-color: #d93a2e; color: #fff; }
+.mxnote { color: var(--quiet); font: 500 16px/1.45 var(--sans); padding: 4px 2px; }
+.mxkeys { flex: none; display: flex; gap: 8px; } .mxkeys button { flex: 1; height: 64px; font-size: 30px; } .mxkeys svg { width: 30px; height: 30px; }
+@media (orientation: portrait) { .mxname { flex-basis: 30%; } }
+@media (orientation: portrait) { .player { flex-direction: column; } .part { height: 40vh; max-width: none; align-self: center; } }
 @media (orientation: portrait) {
   body { flex-direction: column; }
   .rail { width: auto; flex-direction: row; align-items: flex-start; padding: 8px 8px 0; }
@@ -112,6 +152,21 @@ body { display: flex; padding: env(safe-area-inset-top) env(safe-area-inset-righ
     <div class="rrow"><button class="rclick" id="rleft">Click (hold to drag)</button><button id="rright">Right-click</button><button data-key="back">‹ Back</button><button data-key="forward">Fwd ›</button><button data-key="reload">⟳</button></div>
     <div class="rrow"><button data-key="left">←</button><button data-key="up">↑</button><button data-key="down">↓</button><button data-key="right">→</button><button data-key="space">Space</button><button data-key="enter">Enter</button></div>
   </section>
+</div>
+<div class="player" id="player" hidden>
+  <div class="part" id="part"></div>
+  <div class="pmain">
+    <div class="phead"><span id="papp"></span><button id="pdone">Close</button></div>
+    <div class="ptitle" id="ptitle"></div>
+    <div class="partist" id="partist"></div>
+    <div class="pseek" id="pseekrow"><span id="ppos">0:00</span><input type="range" id="pseek" min="0" max="100" value="0" aria-label="Position"><span id="pdur">0:00</span></div>
+    <div class="pctl"><button id="pprev" aria-label="Previous"></button><button class="pplay" id="pplay" aria-label="Play or pause"></button><button id="pnext" aria-label="Next"></button></div>
+    <div class="pvol"><button id="pmute" aria-label="Mute"></button><input type="range" id="pvol" min="0" max="100" aria-label="Volume"><span class="pkeys" id="pkeys" hidden><button data-v="voldown" aria-label="Volume down">−</button><button data-v="volup" aria-label="Volume up">+</button></span><span class="pvn" id="pvn"></span></div>
+  </div>
+</div>
+<div class="mixer" id="mixer" hidden>
+  <div class="mxhead"><b>Volume mixer</b><button id="mxdone">Close</button></div>
+  <div class="mxlist" id="mxlist"></div>
 </div>
 <div class="say" id="say" role="status" hidden></div>
 <div class="lost" id="lost" hidden><div><h1>Waiting for the PC</h1><p>Check that the USB cable is plugged in and that PhoneDeck is running on the PC. This screen goes away by itself.</p></div></div>
@@ -149,11 +204,12 @@ function draw() {
     el.className = 'key' + (k ? '' : ' empty');
     if (k) {
       el.innerHTML = keyFace(k); paint(el, k); el.dataset.slot = i; el._k = k;
+      if (k.action.type === 'nowplaying') el.dataset.media = 1;
       if (k.action.type === 'open') el.insertAdjacentHTML('beforeend', '<span class="x" data-x role="button" aria-label="Close ' + esc(k.label) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>');
     }
     $('grid').appendChild(el);
   }
-  lights();
+  lights(); mediaFaces();
 }
 function lights() {
   $('live').textContent = obs.live ? 'Live ' + short(obs.liveTime) : '';
@@ -181,6 +237,8 @@ async function press(el) {
   if (a.type === 'page') return go(a.target);
   if (a.type === 'voice') return startVoice(el);
   if (a.type === 'browser') return startRemote(el);
+  if (a.type === 'nowplaying') return openPlayer(el);
+  if (a.type === 'mixer') return openMixer(el);
   try { const r = await api('/api/press', { page, slot: el.dataset.slot }); if (r.message) say(r.message, true); }
   catch (e) { oops(el, e); }
 }
@@ -455,6 +513,173 @@ left.addEventListener('pointerdown', e => { if (!R) return; e.preventDefault(); 
 $('rright').onclick = () => { if (navigator.vibrate) navigator.vibrate(8); send({ op: 'right' }); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && R) loadTabs(); });
 
+/* ---------- now playing: what plays on the PC, on the button and in a full-screen player ---------- */
+const M = { open: false, slot: null, busy: false, timer: null, clock: null, seeking: false, vdrag: false, vwant: null, vbusy: false };
+const CARDS = {};  // each now playing button keeps its own song: one may follow only Spotify, another whatever plays
+const card = slot => CARDS[page + ':' + slot] || (CARDS[page + ':' + slot] = { last: null, have: '', art: null, at: 0 });
+const C = () => card(M.slot);
+const fmt = t => { t = Math.max(0, Math.round(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; };
+async function mediaTick() {
+  clearTimeout(M.timer);
+  const slots = M.open ? [M.slot] : [...document.querySelectorAll('.key[data-media]')].map(el => el.dataset.slot);
+  if (slots.length && !document.hidden && !M.busy) {
+    M.busy = true;
+    for (const slot of slots) {
+      const c = card(slot);
+      try {
+        const r = await api('/api/media', { page, slot, op: 'now', have: c.have });
+        if (r.art) c.art = r.art; else if (r.none || r.key !== c.have) c.art = null;
+        c.have = r.none ? '' : r.key; c.last = r; c.at = performance.now();
+      } catch (e) { c.last = { error: e.told ? e.message : 'The PC did not answer. Check the cable.' }; c.have = ''; }
+    }
+    M.busy = false; mediaFaces(); if (M.open) showPlayer();
+  }
+  M.timer = setTimeout(mediaTick, M.open ? 1000 : 2500);
+}
+function mediaFaces() {
+  document.querySelectorAll('.key[data-media]').forEach(el => {
+    const c = card(el.dataset.slot), r = c.last, ok = r && !r.none && !r.error;
+    const sig = ok ? c.have + '|' + r.playing + '|' + !!c.art : '';
+    if (el._sig === sig) return;
+    el._sig = sig;
+    if (!ok) { el.innerHTML = keyFace(el._k); return; }
+    el.querySelector('.art').innerHTML = (c.art ? '<img class="cover" src="' + c.art + '" alt="" draggable="false">' : glyph('music')) + '<span class="badge">' + glyph(r.playing ? 'play' : 'pause') + '</span>';
+    el.querySelector('.tape').textContent = r.title || r.player || el._k.label;
+  });
+}
+function openPlayer(el) {
+  M.open = true; M.slot = el.dataset.slot; M.label = el._k.label; M.only = el._k.action.player || ''; $('player').hidden = false; $('part').dataset.sig = '';
+  showPlayer(); api('/api/media', { page, slot: M.slot, op: 'open' }).catch(e => oops(null, e)).then(() => mediaTick()); mediaTick(); clearInterval(M.clock); M.clock = setInterval(times, 500);
+}
+function closePlayer() { M.open = false; $('player').hidden = true; clearInterval(M.clock); }
+function showPlayer() {
+  const c = C(), r = c.last, ok = r && !r.none && !r.error;
+  $('papp').textContent = ok ? r.player + (r.playing ? ' · playing' : ' · paused') : '';
+  $('ptitle').textContent = !r ? 'Looking...' : r.error ? r.error : r.none ? (M.only ? 'Nothing loaded in ' + M.label + ' yet' : 'Nothing is playing on the PC') : (r.title || 'Untitled');
+  $('partist').textContent = ok ? [r.artist, r.album].filter(Boolean).join(' · ') : r && r.none ? (M.only ? 'Pick something in ' + M.label + ' on the PC, or tap play.' : 'Start a song or a video, or tap play to resume the last one.') : '';
+  const art = ok && c.art ? '<img src="' + c.art + '" alt="">' : glyph('music');
+  if ($('part').dataset.sig !== c.have + !!c.art) { $('part').innerHTML = art; $('part').dataset.sig = c.have + !!c.art; }
+  $('pplay').innerHTML = glyph(ok && r.playing ? 'pause' : 'play');
+  $('pprev').disabled = ok && !r.prev; $('pnext').disabled = ok && !r.next;
+  $('pseekrow').style.visibility = ok && r.seek ? '' : 'hidden';
+  const exact = r && r.vol != null;
+  $('pvol').hidden = !exact; $('pkeys').hidden = exact;
+  if (exact && !M.vdrag) $('pvol').value = r.vol;
+  $('pvn').textContent = exact ? (r.muted ? 'Muted' : (M.vdrag ? $('pvol').value : r.vol) + '%') : '';
+  $('pmute').innerHTML = glyph(exact && r.muted ? 'mute' : 'volup');
+  times();
+}
+function times() {
+  const c = C(), r = c.last; if (!r || !r.seek) return;
+  const now = Math.min(r.dur, r.pos + (r.playing ? (performance.now() - c.at) / 1000 : 0));
+  if (!M.seeking) { $('pseek').max = Math.max(1, Math.round(r.dur)); $('pseek').value = Math.round(now); }
+  $('ppos').textContent = fmt(M.seeking ? +$('pseek').value : now); $('pdur').textContent = fmt(r.dur);
+}
+async function mdo(op, extra) {
+  if (navigator.vibrate) navigator.vibrate(10);
+  try { await api('/api/media', Object.assign({ page, slot: M.slot, op }, extra)); } catch (e) { oops(null, e); }
+  setTimeout(mediaTick, 300);
+}
+$('pplay').onclick = () => { const c = C(), r = c.last; if (r && !r.none && !r.error) { r.pos += r.playing ? (performance.now() - c.at) / 1000 : 0; c.at = performance.now(); r.playing = !r.playing; showPlayer(); } mdo('toggle'); };
+$('pprev').innerHTML = glyph('prev'); $('pnext').innerHTML = glyph('next');
+$('pprev').onclick = () => mdo('prev');
+$('pnext').onclick = () => mdo('next');
+$('pseek').oninput = () => { M.seeking = true; times(); };
+$('pseek').onchange = () => { const v = +$('pseek').value, c = C(); M.seeking = false; if (c.last) { c.last.pos = v; c.at = performance.now(); } mdo('seek', { pos: v }); };
+$('pvol').oninput = () => { M.vdrag = true; M.vwant = +$('pvol').value; $('pvn').textContent = M.vwant + '%'; vflush(); };
+$('pvol').onchange = () => { M.vdrag = false; };
+async function vflush() {  // only the newest slider position is sent, one at a time
+  if (M.vbusy) return;
+  M.vbusy = true;
+  while (M.vwant != null) {
+    const v = M.vwant; M.vwant = null;
+    try { await api('/api/media', { page, slot: M.slot, op: 'vol', v }); const c = C(); if (c.last) { c.last.vol = v; c.last.muted = false; } } catch (e) { oops(null, e); break; }
+  }
+  M.vbusy = false;
+}
+$('pmute').onclick = () => mdo(C().last && C().last.vol != null ? 'mute' : 'volmute');
+$('pkeys').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) mdo(b.dataset.v); });
+$('pdone').onclick = closePlayer;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mediaTick(); });
+
+/* ---------- volume mixer: one slider for all sound, then one per program ---------- */
+const X = { open: false, slot: null, timer: null, apps: null, ids: '', icons: {}, drag: null, want: new Map(), busy: false, data: null };
+const MASTER = '*';
+async function openMixer(el) {
+  X.open = true; X.slot = el.dataset.slot; X.ids = ''; X.data = null;
+  $('mxlist').innerHTML = '<p class="mxnote">Reading the volumes...</p>'; $('mixer').hidden = false;
+  await mixerTick('open');
+}
+function closeMixer() {
+  if (!X.open) return;
+  X.open = false; clearTimeout(X.timer); $('mixer').hidden = true;
+  api('/api/mixer', { page, slot: X.slot, op: 'close' }).catch(() => {});  // closes the Windows mixer it opened
+}
+async function mixerTick(op) {
+  clearTimeout(X.timer);
+  if (!X.open) return;
+  try {
+    const r = await api('/api/mixer', { page, slot: X.slot, op: op || 'state', have: Object.keys(X.icons) });
+    if (X.open) drawMixer(r);
+  } catch (e) { if (X.open) { X.ids = ''; $('mxlist').innerHTML = '<p class="mxnote">' + esc(e.told ? e.message : 'The PC did not answer. Check the cable.') + '</p>'; } }
+  if (X.open) X.timer = setTimeout(mixerTick, document.hidden ? 5000 : 1500);
+}
+function drawMixer(r) {
+  X.data = r;
+  if (r.vol == null || !r.apps) {  // Windows did not let PhoneDeck read the levels: plain volume keys instead
+    if (X.ids === 'keys') return;
+    X.ids = 'keys';
+    $('mxlist').innerHTML = '<p class="mxnote">Windows did not share the volume levels just now, so only these keys work. The sliders come back by themselves when it does.</p>' +
+      '<div class="mxkeys"><button data-k="voldown" aria-label="Volume down">−</button><button data-k="volmute" aria-label="Mute">' + glyph('mute') + '</button><button data-k="volup" aria-label="Volume up">+</button></div>';
+    return;
+  }
+  const rows = [{ id: MASTER, name: 'All sound', vol: r.vol, muted: r.muted }].concat(r.apps);
+  r.apps.forEach(a => { if (a.icon) X.icons[a.id] = a.icon; else if (!(a.id in X.icons)) X.icons[a.id] = null; });
+  const ids = rows.map(x => x.id).join('|');
+  if (ids !== X.ids) {
+    X.ids = ids;
+    $('mxlist').innerHTML = rows.map(x => '<div class="mxrow' + (x.id === MASTER ? ' master' : '') + '" data-id="' + esc(x.id) + '"><span class="mxicon">' +
+      (x.id === MASTER ? glyph('volup') : X.icons[x.id] ? '<img src="' + X.icons[x.id] + '" alt="">' : glyph(x.id === 'system' ? 'bolt' : 'app')) + '</span><span class="mxname">' + esc(x.name) +
+      '</span><input type="range" min="0" max="100" aria-label="' + esc(x.name) + ' volume"><span class="mxv"></span><button data-mute aria-label="Mute ' + esc(x.name) + '"></button></div>').join('') +
+      (r.apps.length ? '' : '<p class="mxnote">No program is playing sound right now. Programs show up here once they make a sound.</p>');
+  }
+  rows.forEach(x => {
+    const row = $('mxlist').querySelector('[data-id="' + CSS.escape(x.id) + '"]'); if (!row) return;
+    const busy = X.drag === x.id || X.want.has(x.id);
+    if (!busy) { row.querySelector('input').value = x.vol; row.querySelector('.mxv').textContent = x.muted ? 'Muted' : x.vol + '%'; }
+    row.classList.toggle('muted', !!x.muted);
+    row.querySelector('[data-mute]').innerHTML = glyph(x.muted ? 'mute' : 'volup');
+  });
+}
+async function mxflush() {  // only the newest position of each slider is sent, one at a time
+  if (X.busy) return;
+  X.busy = true;
+  while (X.open && X.want.size) {
+    const [id, v] = X.want.entries().next().value; X.want.delete(id);
+    try { await api('/api/mixer', id === MASTER ? { page, slot: X.slot, op: 'vol', v } : { page, slot: X.slot, op: 'appvol', id, v }); }
+    catch (e) { oops(null, e); X.want.clear(); break; }
+  }
+  X.busy = false;
+}
+$('mxlist').addEventListener('input', e => {
+  const row = e.target.closest('[data-id]'); if (!row || e.target.type !== 'range') return;
+  X.drag = row.dataset.id; X.want.set(row.dataset.id, +e.target.value);
+  row.querySelector('.mxv').textContent = e.target.value + '%'; row.classList.remove('muted'); mxflush();
+});
+$('mxlist').addEventListener('change', () => { X.drag = null; setTimeout(mixerTick, 400); });
+$('mxlist').addEventListener('click', async e => {
+  const k = e.target.closest('[data-k]');
+  const m = e.target.closest('[data-mute]');
+  if (!k && !m) return;
+  if (navigator.vibrate) navigator.vibrate(10);
+  const id = m && m.closest('[data-id]').dataset.id;
+  if (m) m.closest('[data-id]').classList.toggle('muted');
+  try { await api('/api/mixer', k ? { page, slot: X.slot, op: k.dataset.k } : id === MASTER ? { page, slot: X.slot, op: 'mute' } : { page, slot: X.slot, op: 'appmute', id }); }
+  catch (x) { oops(null, x); }
+  mixerTick();
+});
+$('mxdone').onclick = closeMixer;
+
 $('pages').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.id); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -476,7 +701,7 @@ async function tick() {
   } catch (e) { if (++misses > 1) $('lost').hidden = false; }
   setTimeout(tick, 1000);
 }
-fs(); awake(); tick();
+fs(); awake(); tick(); mediaTick();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body>

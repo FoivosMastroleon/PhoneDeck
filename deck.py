@@ -141,6 +141,8 @@ class Store:
                                      finish=a.get("finish", "none"),
                                      where="search" if a.get("search") else
                                      "note" if t == "note" else "app" if t else "here")
+                    if a["type"] == "nowplaying":
+                        shown["player"] = a.get("player") or ""
                     if a["type"] == "browser":
                         b = a.get("target") or "chrome"
                         shown["target"] = b if b in BROWSERS else "chrome"
@@ -600,6 +602,10 @@ def run_action(a, app):
         raise ValueError("The browser remote opens on the phone: tap the button there.")
     elif t == "screenshot":
         return screenshot()
+    elif t == "mixer":
+        app.winmixer.open(a.get("target") or "settings")
+    elif t == "nowplaying":
+        raise ValueError("The now playing card opens on the phone: tap the button there.")
     else:
         raise ValueError("Unknown button type: " + t)
 
@@ -1554,22 +1560,22 @@ else:
         pass
 
 
-class Remote:
-    """Lists and switches the browser's tabs, and works the mouse, for the phone's remote screen."""
-    IDLE = 300  # the hidden helper quits after five quiet minutes
+class PsHelper:
+    """One hidden PowerShell that stays open and answers one JSON line per question.
+    Starting PowerShell takes a second, so it is kept until five quiet minutes have passed."""
+    IDLE = 300
 
-    def __init__(self):
+    def __init__(self, script, what):
+        self.script, self.what = script, what
         self.lock = threading.Lock()
         self.proc = self.lines = None
         self.used = 0
-        self.last = {}  # browser -> the window the remote last worked with
         threading.Thread(target=self._reaper, daemon=True).start()
 
-    # -- the hidden PowerShell helper
     def _start(self):
         if self.proc and self.proc.poll() is None:
             return
-        code = base64.b64encode(TABS_PS.encode("utf-16-le")).decode()
+        code = base64.b64encode(self.script.encode("utf-16-le")).decode()
         self.proc = subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
              "-EncodedCommand", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -1598,13 +1604,13 @@ class Remote:
                 if self.proc and time.time() - self.used > self.IDLE:
                     self._stop()
 
-    def _ask(self, req):
+    def ask(self, req, timeout=10):
         if not WIN:
-            raise ValueError("The browser remote works on Windows only.")
+            raise ValueError("This works on Windows only.")
         with self.lock:
             self.used = time.time()
             self._start()
-            line, end = "", time.time() + 10  # the first question also waits for PowerShell to start
+            line, end = "", time.time() + timeout  # the first question also waits for PowerShell
             try:
                 self.proc.stdin.write(json.dumps(req) + "\n")
                 self.proc.stdin.flush()
@@ -1617,11 +1623,22 @@ class Remote:
                 line = None
             if not line:
                 self._stop()
-                raise OSError("Could not read the browser's tabs. Try again.")
+                raise OSError("Could not read %s. Try again." % self.what)
         r = json.loads(line)
         if "error" in r:
             raise ValueError(r["error"])
         return r
+
+
+class Remote:
+    """Lists and switches the browser's tabs, and works the mouse, for the phone's remote screen."""
+
+    def __init__(self):
+        self.ps = PsHelper(TABS_PS, "the browser's tabs")
+        self.last = {}  # browser -> the window the remote last worked with
+
+    def _ask(self, req):
+        return self.ps.ask(req)
 
     # -- tabs
     def windows(self, browser):
@@ -1693,6 +1710,269 @@ class Remote:
                 send_mouse(0x1000, data=dx)
         else:
             raise ValueError("Unknown mouse action")
+
+
+# ------------------------------------------------- now playing (media card)
+
+# Windows keeps a list of what is playing (Spotify, YouTube in Chrome...) with its title and
+# picture: the same list as the media box beside the volume flyout. The master volume comes from
+# Windows' audio service. Both are reached from a hidden PowerShell, like the tab list.
+MEDIA_PS = r"""
+$ErrorActionPreference = 'Stop'
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $utf8; [Console]::OutputEncoding = $utf8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); if (-not $task.Wait(3000)) { throw 'Windows did not answer in time.' }; $task.Result }
+$null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$Props = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$readAll = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [type[]]@([Windows.Storage.Streams.IInputStream]))
+try {
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IAudioEndpointVolume { int f(); int g(); int h(); int i(); int SetMasterVolumeLevelScalar(float fLevel, Guid ctx); int j(); int GetMasterVolumeLevelScalar(out float pfLevel); int k(); int l(); int m(); int n(); int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, Guid ctx); int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute); }
+[Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IAudioSessionManager2 { int f(); int g(); int GetSessionEnumerator(out IAudioSessionEnumerator e); }
+[Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IAudioSessionEnumerator { int GetCount(out int n); int GetSession(int i, out IAudioSessionControl2 s); }
+[Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IAudioSessionControl2 { int GetState(out int s); int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string n); int a(); int b(); int c(); int d(); int e(); int f(); int g();
+  int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string s); int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string s); int GetProcessId(out uint pid); [PreserveSig] int IsSystemSoundsSession(); }
+[Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface ISimpleAudioVolume { int SetMasterVolume(float l, ref Guid ctx); int GetMasterVolume(out float l); int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid ctx); int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+public class PdApp { public string Id; public string Name; public string Path; public int Vol; public bool Muted; }
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IMMDevice { int Activate(ref Guid id, int clsCtx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport]
+interface IMMDeviceEnumerator { int f(); int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
+public static class PdVolume {
+  static object Act(Guid g) { var e = (IMMDeviceEnumerator)(new MMDeviceEnumeratorCom()); IMMDevice d; Marshal.ThrowExceptionForHR(e.GetDefaultAudioEndpoint(0, 1, out d)); object o; Marshal.ThrowExceptionForHR(d.Activate(ref g, 23, IntPtr.Zero, out o)); return o; }
+  static IAudioEndpointVolume Ep() { return (IAudioEndpointVolume)Act(typeof(IAudioEndpointVolume).GUID); }
+  // Each program that plays sound has one or more audio sessions; the mixer shows one row per program.
+  static System.Collections.Generic.List<object[]> Sessions() {
+    var list = new System.Collections.Generic.List<object[]>();
+    IAudioSessionEnumerator en; Marshal.ThrowExceptionForHR(((IAudioSessionManager2)Act(typeof(IAudioSessionManager2).GUID)).GetSessionEnumerator(out en));
+    int n; en.GetCount(out n);
+    for (int i = 0; i < n; i++) {
+      IAudioSessionControl2 s; en.GetSession(i, out s); int st; s.GetState(out st); if (st == 2) continue;
+      string id, name = null, path = null; uint pid; s.GetProcessId(out pid);
+      if (s.IsSystemSoundsSession() == 0) { id = "system"; name = "System sounds"; }
+      else {
+        try {
+          var p = System.Diagnostics.Process.GetProcessById((int)pid); id = p.ProcessName.ToLowerInvariant();
+          try { path = p.MainModule.FileName; name = p.MainModule.FileVersionInfo.FileDescription; } catch { }
+          if (String.IsNullOrEmpty(name)) name = p.ProcessName;
+        } catch { continue; }
+      }
+      list.Add(new object[] { id, name, path, (ISimpleAudioVolume)s });
+    }
+    return list;
+  }
+  public static PdApp[] Apps() {
+    var seen = new System.Collections.Generic.Dictionary<string, PdApp>(); var order = new System.Collections.Generic.List<PdApp>();
+    foreach (var x in Sessions()) {
+      string id = (string)x[0]; if (seen.ContainsKey(id)) continue;
+      float v; bool m; var vol = (ISimpleAudioVolume)x[3]; vol.GetMasterVolume(out v); vol.GetMute(out m);
+      var a = new PdApp { Id = id, Name = (string)x[1], Path = (string)x[2], Vol = (int)Math.Round(v * 100), Muted = m }; seen[id] = a; order.Add(a);
+    }
+    return order.ToArray();
+  }
+  public static void SetApp(string id, int level, bool toggleMute) {
+    Guid ctx = Guid.Empty; bool first = true, target = false;
+    foreach (var x in Sessions()) {
+      if ((string)x[0] != id) continue; var vol = (ISimpleAudioVolume)x[3];
+      if (toggleMute) { if (first) { bool m; vol.GetMute(out m); target = !m; first = false; } vol.SetMute(target, ref ctx); }
+      else { vol.SetMasterVolume(level / 100f, ref ctx); if (level > 0) vol.SetMute(false, ref ctx); }
+    }
+  }
+  public static float Get() { float v; Marshal.ThrowExceptionForHR(Ep().GetMasterVolumeLevelScalar(out v)); return v; }
+  public static void Set(float v) { Marshal.ThrowExceptionForHR(Ep().SetMasterVolumeLevelScalar(v, Guid.Empty)); }
+  public static bool Muted() { bool m; Marshal.ThrowExceptionForHR(Ep().GetMute(out m)); return m; }
+  public static void Mute(bool m) { Marshal.ThrowExceptionForHR(Ep().SetMute(m, Guid.Empty)); }
+}
+'@
+} catch { }
+Add-Type -AssemblyName System.Drawing
+$icons = @{}
+function Icon($path) {
+  if (-not $path) { return $null }
+  if (-not $icons.ContainsKey($path)) {
+    $icons[$path] = $null
+    try {
+      $bmp = [System.Drawing.Icon]::ExtractAssociatedIcon($path).ToBitmap(); $ms = New-Object IO.MemoryStream
+      $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $icons[$path] = 'data:image/png;base64,' + [Convert]::ToBase64String($ms.ToArray())
+    } catch { }
+  }
+  return $icons[$path]
+}
+$last = $null
+function Pick($prefer) {
+  $all = @($mgr.GetSessions())
+  if ($prefer) { $all = @($all | Where-Object { $_.SourceAppUserModelId -like "*$prefer*" }) }
+  if (-not $all.Count) { return $null }
+  $playing = @($all | Where-Object { [int]$_.GetPlaybackInfo().PlaybackStatus -eq 4 })
+  $pool = if ($playing.Count) { $playing } else { $all }
+  $same = @($pool | Where-Object { $_.SourceAppUserModelId -eq $script:last })
+  if ($same.Count) { return $same[0] }
+  if (-not $playing.Count) { $c = $mgr.GetCurrentSession(); if ($c -and ($pool | Where-Object { $_.SourceAppUserModelId -eq $c.SourceAppUserModelId })) { return $c } }
+  return $pool[0]
+}
+function Art($p) {
+  if (-not $p.Thumbnail) { return $null }
+  $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+  $ms = New-Object IO.MemoryStream; $readAll.Invoke($null, @($st)).CopyTo($ms)
+  if ($ms.Length -eq 0 -or $ms.Length -gt 3000000) { return $null }
+  $type = if ($st.ContentType) { $st.ContentType } else { 'image/png' }
+  return "data:$type;base64," + [Convert]::ToBase64String($ms.ToArray())
+}
+function Volume($r) {
+  try { $r.vol = [math]::Round([PdVolume]::Get() * 100); $r.muted = [PdVolume]::Muted() } catch { $r.vol = $null }
+}
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+  try {
+    $q = ConvertFrom-Json $line
+    $r = @{ ok = $true }
+    if ($q.op -eq 'now') {
+      $s = Pick $q.prefer
+      if ($s) {
+        $script:last = $s.SourceAppUserModelId
+        $p = Await ($s.TryGetMediaPropertiesAsync()) $Props
+        $info = $s.GetPlaybackInfo(); $tl = $s.GetTimelineProperties(); $c = $info.Controls
+        $playing = [int]$info.PlaybackStatus -eq 4
+        $dur = ($tl.EndTime - $tl.StartTime).TotalSeconds
+        $pos = ($tl.Position - $tl.StartTime).TotalSeconds
+        if ($playing -and $dur -gt 0) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
+        if ($pos -gt $dur) { $pos = $dur }; if ($pos -lt 0) { $pos = 0 }
+        $key = "$($s.SourceAppUserModelId)|$($p.Title)|$($p.Artist)|$($p.AlbumTitle)"
+        $r = @{ app = $s.SourceAppUserModelId; title = $p.Title; artist = $p.Artist; album = $p.AlbumTitle; playing = $playing
+                pos = [math]::Round($pos, 1); dur = [math]::Round($dur, 1); next = $c.IsNextEnabled; prev = $c.IsPreviousEnabled
+                seek = ($c.IsPlaybackPositionEnabled -and $dur -gt 0); key = $key }
+        if ($key -ne $q.have) {
+          $a = $null; try { $a = Art $p } catch { }
+          if ($a) { $r.art = $a } else { $r.key = $key + '|no picture yet' }
+        }
+      } else { $r = @{ none = $true } }
+      Volume $r
+    } elseif ($q.op -in 'toggle', 'next', 'prev', 'seek') {
+      $s = Pick $q.prefer
+      if (-not $s) { throw 'NONE' }
+      if ($q.op -eq 'toggle') { $null = Await ($s.TryTogglePlayPauseAsync()) ([bool]) }
+      elseif ($q.op -eq 'next') { $null = Await ($s.TrySkipNextAsync()) ([bool]) }
+      elseif ($q.op -eq 'prev') { $null = Await ($s.TrySkipPreviousAsync()) ([bool]) }
+      else { $tl = $s.GetTimelineProperties(); $null = Await ($s.TryChangePlaybackPositionAsync([long](($tl.StartTime + [TimeSpan]::FromSeconds([double]$q.pos)).Ticks))) ([bool]) }
+    } elseif ($q.op -eq 'mixer') {
+      try {
+        $have = @($q.have)
+        $r.apps = @(foreach ($a in [PdVolume]::Apps()) {
+          $o = @{ id = $a.Id; name = $a.Name; vol = $a.Vol; muted = $a.Muted }
+          if ($have -notcontains $a.Id) { $o.icon = Icon $a.Path }
+          $o
+        })
+      } catch { $r.apps = $null }
+      Volume $r
+    } elseif ($q.op -eq 'appvol') { [PdVolume]::SetApp([string]$q.id, [int]$q.v, $false) }
+    elseif ($q.op -eq 'appmute') { [PdVolume]::SetApp([string]$q.id, 0, $true) }
+    elseif ($q.op -eq 'vol') { [PdVolume]::Set([float]([double]$q.v / 100)); if ($q.v -gt 0) { [PdVolume]::Mute($false) } }
+    elseif ($q.op -eq 'mute') { [PdVolume]::Mute(-not [PdVolume]::Muted()) }
+    else { throw 'Unknown request' }
+  } catch { $r = @{ error = "$($_.Exception.Message)" } }
+  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $r -Compress -Depth 4))
+  [Console]::Out.Flush()
+}
+"""
+
+PLAYER_NAMES = (("chrome", "Chrome"), ("msedge", "Edge"), ("spotify", "Spotify"),
+                ("firefox", "Firefox"), ("308046b0af4a39cb", "Firefox"), ("brave", "Brave"),
+                ("zunemusic", "Media Player"), ("vlc", "VLC"), ("discord", "Discord"),
+                ("opera", "Opera"), ("foobar", "foobar2000"), ("itunes", "iTunes"))
+
+
+def player_name(aumid):
+    a = (aumid or "").lower()
+    for part, name in PLAYER_NAMES:
+        if part in a:
+            return name
+    return re.sub(r"\.exe$", "", (aumid or "").split("!")[-1].split("\\")[-1], flags=re.I) or "The PC"
+
+
+class Media:
+    """What is playing on the PC, its controls, and the volume, for the phone's media card."""
+    KEYS = {"toggle": "playpause", "next": "next", "prev": "prev",
+            "volup": "volup", "voldown": "voldown", "volmute": "mute"}
+
+    def __init__(self):
+        self.ps = PsHelper(MEDIA_PS, "what is playing")
+
+    def now(self, have="", prefer=""):
+        r = self.ps.ask({"op": "now", "have": str(have or ""), "prefer": prefer}, timeout=15)
+        if not r.get("none"):
+            r["player"] = player_name(r.get("app"))
+        return r
+
+    def mixer(self, have=()):
+        return self.ps.ask({"op": "mixer", "have": [str(h) for h in have][:100]})
+
+    def app(self, op, req):
+        if op == "appvol":
+            self.ps.ask({"op": "appvol", "id": str(req["id"]), "v": max(0, min(100, int(req["v"])))})
+        else:
+            self.ps.ask({"op": "appmute", "id": str(req["id"])})
+
+    def do(self, op, req, prefer=""):
+        if op in ("volup", "voldown", "volmute"):  # when the exact volume is out of reach
+            return press_codes([MEDIA[self.KEYS[op]]])
+        try:
+            if op in ("toggle", "next", "prev"):
+                self.ps.ask({"op": op, "prefer": prefer})
+            elif op == "seek":
+                self.ps.ask({"op": "seek", "pos": max(0.0, float(req["pos"])), "prefer": prefer})
+            elif op == "vol":
+                self.ps.ask({"op": "vol", "v": max(0, min(100, int(req["v"])))})
+            elif op == "mute":
+                self.ps.ask({"op": "mute"})
+            else:
+                raise ValueError("Unknown media action")
+        except ValueError as e:
+            if str(e) == "NONE" and op in self.KEYS:  # nothing open: the media key wakes the last player
+                return press_codes([MEDIA[self.KEYS[op]]])
+            if str(e) == "NONE":
+                raise ValueError("Nothing is playing on the PC.")
+            raise
+
+
+# Windows' own mixer, opened next to the phone's mixer screen. Closed again only if PhoneDeck opened it.
+MIXERS = {"settings": ("ms-settings:apps-volume", "systemsettings.exe"), "classic": ("sndvol.exe", "sndvol.exe")}
+
+
+class WinMixer:
+    def __init__(self):
+        self.opened = None
+
+    def windows(self, kind):
+        exe = "\\" + MIXERS[kind][1]
+        return [h for h, pids, _ in app_windows()
+                if any((process_path(p) or "").lower().endswith(exe) for p in pids)]
+
+    def open(self, kind):
+        if kind not in MIXERS:
+            return
+        was_open = bool(self.windows(kind))
+        if kind == "classic":
+            subprocess.Popen(["sndvol.exe"])
+        else:
+            os.startfile(MIXERS[kind][0])
+        self.opened = None if was_open else kind
+
+    def close(self):
+        kind, self.opened = self.opened, None
+        if kind and WIN:
+            for h in self.windows(kind):
+                _Post(h, 0x10, 0, 0)  # WM_CLOSE, like its own X button
 
 
 # --------------------------------------------------------------- USB (adb)
@@ -1815,6 +2095,8 @@ class App:
         self.programs = Programs(self.store)
         self.voice = Voice(self.programs)
         self.remote = Remote()
+        self.media = Media()
+        self.winmixer = WinMixer()
         self.phone_seen = 0
 
 
@@ -1915,6 +2197,44 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if path == "/api/voice/finish":
                 return self.reply(200, app.voice.finish(req["id"], bool(req.get("cancel"))))
+            if path == "/api/media":  # only works while a now playing button exists
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] != "nowplaying":
+                    raise ValueError("That button no longer shows what is playing")
+                op, a = req.get("op"), k["action"]
+                prefer = re.sub(r"[^\w.\-]", "", a.get("player") or "")[:40]  # follow only this player
+                if op == "now":
+                    return self.reply(200, app.media.now(req.get("have"), prefer))
+                if op == "open":  # e.g. a Spotify button opens Spotify when tapped
+                    if a.get("open"):
+                        try:
+                            open_target(a["open"])
+                        except OSError:
+                            raise ValueError("Could not open %s on this PC." % (k["label"] or "it"))
+                    return self.reply(200, {"ok": True})
+                app.media.do(op, req, prefer)
+                return self.reply(200, {"ok": True})
+            if path == "/api/mixer":  # only works while a volume mixer button exists
+                k = app.store.key(req["page"], req["slot"])
+                if not k or k["action"]["type"] != "mixer":
+                    raise ValueError("That button is no longer a volume mixer")
+                op = req.get("op")
+                if op == "open":
+                    try:
+                        app.winmixer.open(k["action"].get("target") or "settings")
+                    except OSError as e:
+                        log("Could not open the Windows mixer:", e)
+                if op in ("open", "state"):
+                    return self.reply(200, app.media.mixer(req.get("have") or []))
+                if op == "close":
+                    app.winmixer.close()
+                elif op in ("appvol", "appmute"):
+                    app.media.app(op, req)
+                elif op in ("vol", "mute", "volup", "voldown", "volmute"):
+                    app.media.do(op, req)
+                else:
+                    raise ValueError("Unknown mixer action")
+                return self.reply(200, {"ok": True})
             if path == "/api/remote":  # only works while a browser remote button exists
                 k = app.store.key(req["page"], req["slot"])
                 if not k or k["action"]["type"] != "browser":

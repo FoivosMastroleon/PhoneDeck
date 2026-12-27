@@ -125,7 +125,7 @@ const side = html => { capture = null; $('side').innerHTML = html; $('side').scr
 function idle() { side('<h2>Pick a spot</h2><p>Click an empty square to add a button, or an existing button to change it.</p>'); }
 
 const KINDS = [['apps', 'app', 'Program'], ['games', 'gamepad', 'Steam or Epic game'], ['url', 'globe', 'Website'], ['sound', 'music', 'Sound (mp3, wav)'], ['file', 'file', 'File'], ['folder', 'folder', 'Folder on the PC'],
-  ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['browser', 'tabs', 'Browser remote (tabs, mouse)'], ['screenshot', 'shot', 'Screenshot (screen under the mouse)'], ['page', 'star', 'Go to a page']];
+  ['hotkey', 'keyboard', 'Keyboard shortcut'], ['media', 'playpause', 'Media and volume'], ['obs', 'live', 'OBS'], ['editing', 'cut', 'Video editing'], ['text', 'text', 'Type some text'], ['voice', 'mic', 'Voice typing'], ['browser', 'tabs', 'Browser remote (tabs, mouse)'], ['screenshot', 'shot', 'Screenshot (screen under the mouse)'], ['nowplaying', 'music', 'Now playing (song, controls, volume)'], ['spotify', 'music', 'Spotify (opens it, with a player)'], ['mixer', 'volup', 'Volume mixer (a slider per app)'], ['page', 'star', 'Go to a page']];
 const VOICE = { phrase: 'stop typing', lang: '' };
 const BROWSER_LIST = [{ name: 'Chrome', b: 'chrome', u: 'https://www.google.com/chrome/' }, { name: 'Edge', b: 'msedge', u: 'https://www.microsoft.com/edge' }, { name: 'Brave', b: 'brave', u: 'https://brave.com/' }];
 const VOICE_START = [{ name: 'Search YouTube, Google...', source: 'Opens the results for what you say', w: 'search' }, { name: 'New note in Notepad', source: 'Saves it when you finish', w: 'note' }, { name: 'Type into a program', source: 'Claude, Word, Discord...', w: 'app' }, { name: 'Type wherever the cursor is', source: 'Any window in front', w: 'here' }];
@@ -190,6 +190,9 @@ async function start(kind) {
     else if (kind === 'text') { place(mk('Text', 'text', 'slate', { type: 'text', target: '' })); $('target').focus(); }
     else if (kind === 'media') picker('Media and volume', MEDIA_LIST.map(m => ({ name: m[0], m })).concat([{ name: 'Stop all sounds', stop: 1 }]), x => place(x.stop ? mk('Stop sounds', 'stop', 'pink', { type: 'stopsounds' }) : mk(x.m[0], x.m[1], 'teal', { type: 'media', target: x.m[2] })));
     else if (kind === 'editing') picker('Video editing', Object.keys(EDITING).flatMap(app => EDITING[app].map(m => ({ name: m[0] + ' (' + app + ')', source: m[2], m }))), x => place(mk(x.m[0], x.m[1], 'amber', { type: 'hotkey', target: x.m[2] })));
+    else if (kind === 'mixer') place(mk('Volume mixer', 'volup', 'slate', { type: 'mixer', target: 'settings' }));
+    else if (kind === 'spotify') withIcon(mk('Spotify', 'music', 'green', { type: 'nowplaying', player: 'spotify', open: 'spotify:' }), { url: 'https://open.spotify.com/' });
+    else if (kind === 'nowplaying') place(mk('Now playing', 'music', 'teal', { type: 'nowplaying' }));
     else if (kind === 'screenshot') place(mk('Screenshot', 'shot', 'slate', { type: 'screenshot' }));
     else if (kind === 'browser') picker('Which browser?', BROWSER_LIST, x => withIcon(mk(x.name, 'tabs', 'blue', { type: 'browser', target: x.b }), { url: x.u }));
     else if (kind === 'voice') picker('Voice typing', VOICE_START, async x => {
@@ -212,7 +215,7 @@ async function start(kind) {
   } catch (e) { note(e.message, true); if (still()) chooser(); }
 }
 
-const WHAT = { open: 'Opens', url: 'Website', sound: 'Plays', hotkey: 'Keys', text: 'Text to type', media: 'Media key', obs: 'OBS', page: 'Goes to page', stopsounds: 'Stops all sounds', voice: 'Voice typing', browser: 'Browser remote', screenshot: 'Screenshot' };
+const WHAT = { open: 'Opens', url: 'Website', sound: 'Plays', hotkey: 'Keys', text: 'Text to type', media: 'Media key', obs: 'OBS', page: 'Goes to page', stopsounds: 'Stops all sounds', voice: 'Voice typing', browser: 'Browser remote', screenshot: 'Screenshot', nowplaying: 'Now playing', mixer: 'Volume mixer' };
 function inspect() {
   const k = K(), a = k.action, i = k.icon;
   let act = '';
@@ -234,6 +237,11 @@ function inspect() {
       '<label><span>Language you speak</span><input id="vlang" value="' + esc(a.lang || '') + '" placeholder="The phone\'s language (or e.g. en-US, el-GR)" spellcheck="false"></label>' +
       '<p>Tap the button on the phone and talk. The phone turns speech into text (Chrome sends the sound to Google to do this) and the PC types it, but only into the window it opened, and only while that window is in front. Say "new line" for a new line. You can also tap Done instead of saying the finish words.</p>';
   }
+  if (a.type === 'mixer') act = '<label><span>On the PC, also open</span><select id="mxwin">' + [['settings', 'Volume mixer in Settings'], ['classic', 'The classic volume mixer'], ['none', 'Nothing, only the phone screen']].map(o => '<option value="' + o[0] + '"' + (o[0] === (a.target || 'settings') ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+    '<p>Tap the button on the phone for a screen with one slider for all sound and one per program that plays sound, each with a mute button. Close on the phone also closes the Windows mixer it opened.</p>';
+  if (a.type === 'nowplaying') act = '<label><span>Follow only this player (empty: whatever plays)</span><input id="npplayer" value="' + esc(a.player || '') + '" placeholder="e.g. spotify, chrome, vlc" spellcheck="false"></label>' +
+    '<label><span>Open when tapped (optional)</span><input id="npopen" value="' + esc(a.open || '') + '" placeholder="e.g. spotify: or a program\'s path" spellcheck="false"></label>' +
+    '<p>On the phone this button shows the picture and title of what is playing on the PC (Spotify, YouTube in Chrome...). Tap it for a full-screen player: play/pause, previous, next, a position bar and the volume.</p>';
   if (a.type === 'screenshot') act = '<p>Takes a picture of the whole screen the mouse pointer is on (only that monitor), saves it in Pictures\\Screenshots and copies it, so Ctrl+V pastes it.</p>';
   if (a.type === 'browser') act = '<label><span>Browser</span><select id="vbrowser">' + BROWSER_LIST.map(x => '<option value="' + x.b + '"' + (x.b === (a.target || 'chrome') ? ' selected' : '') + '>' + x.name + '</option>').join('') + '</select></label>' +
     '<p>Tap the button on the phone to get a remote screen: the browser\'s open tabs on one side (tap one to switch to it, tap × to close it) and a touchpad on the other that moves the mouse, clicks and scrolls. Keys like Back and Reload only go to the browser.</p>';
@@ -243,7 +251,7 @@ function inspect() {
     '<h3>Picture</h3><div class="row"><button class="btn" id="up">Use my own picture</button><input id="emo" placeholder="or an emoji" aria-label="Emoji" maxlength="8" value="' + (i.type === 'emoji' ? esc(i.v) : '') + '"></div><input type="file" id="pic" accept="image/*" hidden>' +
     (i.type === 'img' ? '<p style="margin-top:10px"><button class="btn" id="fit">' + (i.cover ? 'Show the whole picture' : 'Fill the button') + '</button></p>' : '') +
     '<div class="glyphs" style="margin-top:10px">' + Object.keys(GLYPHS).map(g => '<button data-g="' + g + '" aria-label="' + g + '" aria-pressed="' + (i.type === 'glyph' && i.v === g) + '">' + glyph(g) + '</button>').join('') + '</div>' +
-    '<h3>This button</h3><div class="row">' + (a.type === 'page' || a.type === 'voice' || a.type === 'browser' ? '' : '<button class="btn go" id="test">Test it</button>') + '<button class="btn" id="change">Change what it does</button><button class="btn bad" id="del">Delete</button></div>');
+    '<h3>This button</h3><div class="row">' + (a.type === 'page' || a.type === 'voice' || a.type === 'browser' || a.type === 'nowplaying' ? '' : '<button class="btn go" id="test">Test it</button>') + '<button class="btn" id="change">Change what it does</button><button class="btn bad" id="del">Delete</button></div>');
   const redo = () => { save(); draw(); inspect(); };
   $('label').oninput = e => { k.label = e.target.value; draw(); }; $('label').onchange = save;
   if ($('target')) $('target').onchange = async e => {
@@ -263,6 +271,9 @@ function inspect() {
   };
   if ($('vapp')) $('vapp').onclick = async () => { const at = slot, pg = page, list = await apps(); picker('Which program?', list, p => { page = pg; slot = at; a.target = p.target; redo(); }, 'No programs found.'); };
   if ($('vfolder')) $('vfolder').onchange = e => { const v = e.target.value.trim().replace(/^"(.*)"$/, '$1'); if (v) a.folder = v; else delete a.folder; save(); };
+  if ($('npplayer')) $('npplayer').onchange = e => { const v = e.target.value.trim().toLowerCase(); if (v) a.player = v; else delete a.player; save(); };
+  if ($('npopen')) $('npopen').onchange = e => { const v = e.target.value.trim().replace(/^"(.*)"$/, '$1'); if (v) a.open = v; else delete a.open; save(); };
+  if ($('mxwin')) $('mxwin').onchange = e => { a.target = e.target.value; save(); };
   if ($('vbrowser')) $('vbrowser').onchange = e => { a.target = e.target.value; save(); };
   if ($('vend')) $('vend').onchange = e => { a.finish = e.target.value; save(); };
   if ($('vsite')) $('vsite').onchange = e => { a.search = e.target.value || 'https://'; redo(); };

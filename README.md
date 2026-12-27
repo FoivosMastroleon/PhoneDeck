@@ -64,6 +64,25 @@ Add a button with **Browser remote** (Chrome, Edge or Brave). Tap it on the phon
 PhoneDeck reads the tab names through Windows' accessibility interface, using a hidden PowerShell
 window that closes after five quiet minutes. The tab names only go to the phone over the cable.
 
+## Now playing
+
+Add a button with **Now playing**. On the phone it shows the picture and title of what is playing
+on the PC (Spotify, YouTube in Chrome, and other players that show in Windows' media box), with a
+small play or pause sign. Tap it for a full-screen player: play/pause, previous, next, a position
+bar you can drag, and the volume. If Windows does not share the exact volume, the slider turns
+into volume - and + buttons.
+
+A **Spotify** button works the same way but follows only Spotify, and opens Spotify on the PC
+when tapped. Any Now playing button can do this: in the editor, set the player it follows and
+what to open.
+
+## Volume mixer
+
+Add a button with **Volume mixer**. Tapping it opens Windows' volume mixer on the PC (in Settings,
+the classic one, or none: you choose in the editor) and a mixer screen on the phone: one slider for
+all sound, then one per program that plays sound (Chrome, Spotify, Discord, games...), each with its
+icon and a mute button. **Close** on the phone also closes the Windows mixer, if PhoneDeck opened it.
+
 ## Screenshots
 
 Add a button with **Screenshot (screen under the mouse)**. It takes a picture of the whole monitor
